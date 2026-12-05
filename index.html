@@ -258,7 +258,7 @@ $('recBtn').onclick=async()=>{if(rec){rec.stop();return}
   try{AC();const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});const ch=[];rec=new MediaRecorder(st);
     rec.ondataavailable=e=>ch.push(e.data);rec.onstop=()=>{st.getTracks().forEach(t=>t.stop());const b=new Blob(ch,{type:rec.mimeType});rec=null;$('recBtn').classList.remove('rec');$('recBtn').lastChild.textContent='Record';loadBlob(b)};
     rec.start();stop();$('recBtn').classList.add('rec');$('recBtn').lastChild.textContent='Stop recording';msg('Recording… beatbox or hum, then tap Stop recording.')}
-  catch(e){rec=null;msg(window.self!==window.top?'The live mic is blocked in this viewer. Open the app’s own website link instead, or tap “Upload a take” to use a recording.':'Microphone access was refused. Tap the lock or ⓘ icon next to the address bar, allow the microphone, then tap Record again. You can also tap “Upload a take”.')}};
+  catch(e){rec=null;msg(window.self!==window.top?'The live mic is blocked in this viewer. Open hodgkinsnick.github.io/beatbox-studio in your browser for one-tap recording, or tap “Upload a take” to use a recording.':'Microphone access was refused. Tap the lock or ⓘ icon next to the address bar, allow the microphone, then tap Record again. You can also tap “Upload a take”.')}};
 $('playBtn').onclick=()=>{AC();playing?stop():play(pos>=take.duration?0:pos)};
 const ab=v=>{S.ab=v;$('abO').setAttribute('aria-pressed',v==='orig');$('abS').setAttribute('aria-pressed',v!=='orig');if(playing)play(cur())};
 $('abO').onclick=()=>ab('orig');$('abS').onclick=()=>ab('studio');
