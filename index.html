@@ -158,10 +158,18 @@ const KITS={
   tuned:{name:'Marimba & wood',lp:16000,kick:(c,d,t,v)=>marimba(c,d,t,v,43+S.key),snare:wood,hat:(c,d,t,v)=>shaker(c,d,t,v,.07),ohat:(c,d,t,v)=>shaker(c,d,t,v,.25)},
   orch:{name:'Orchestral',lp:14000,kick:timpani,snare:SN({tone:240,dec:.35,hp:2500}),hat:(c,d,t,v)=>tri(c,d,t,v,.6),ohat:(c,d,t,v)=>tri(c,d,t,v,2)},
   none:{name:'Drums off'}};
-const INSTS={lead:'Synth lead',piano:'Piano',strings:'Strings',brass:'Brass',flute:'Flute',bass:'Bass',none:'Off'};
+const INSTS={la:'Voice (laaa)',choir:'Choir (laaa)',lead:'Synth lead',piano:'Piano',strings:'Strings',brass:'Brass',flute:'Flute',bass:'Bass',none:'Off'};
 function adsr(c,d,t,e,v,a,dk,s,r){e=Math.max(e,t+a+.02);const g=c.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+a);g.gain.setTargetAtTime(v*s,t+a,dk);g.gain.setTargetAtTime(0,e,r);g.connect(d);return [g,e+r*6]}
 function vib(c,t,e,f,amt,...os){const l=osc(c,'sine',5.5,t,e),g=c.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(f*amt,t+.35);l.connect(g);for(const o of os)g.connect(o.frequency)}
+/* a sung "laaa": buzzy glottal source through vowel formants that glide from L to A */
+function laaa(c,d,t,e,f,v,det,fs){const [g,end]=adsr(c,d,t,e,v,.05,.4,.85,.14),src=osc(c,'sawtooth',f*det,t,end),tri=osc(c,'triangle',f*det,t,end),tg=c.createGain(),pre=filt(c,'lowpass',5000);
+  tg.gain.value=.6;src.connect(pre);chain(tri,tg,pre);vib(c,t,end,f,.007,src,tri);
+  for(const [l,a,q,amp] of [[360,800,8,1],[1050,1180,12,.55],[2600,2850,20,.3]]){const bp=filt(c,'bandpass',l*fs,q),bg=c.createGain();bg.gain.value=amp*2.6;
+    bp.frequency.setValueAtTime(l*fs,t);bp.frequency.linearRampToValueAtTime(a*fs,t+.08);chain(pre,bp,bg,g)}
+  const nb=c.createGain();nb.gain.setValueAtTime(.05,t);nb.gain.linearRampToValueAtTime(.015,t+.15);chain(noise(c,t,end),filt(c,'bandpass',2500,1.2),nb,g)}
 function note(c,d,ins,t,dur,m,v){const f=mtof(m),e=t+dur;let g,end;
+  if(ins==='la')return laaa(c,d,t,e,f,v*.9,1,1);
+  if(ins==='choir'){for(const [det,fs,dl] of [[1,1,0],[1.006,1.05,.012],[.994,.95,.02],[2.003,1.08,.008]])laaa(c,d,t+dl,e,f,v*(det>1.5?.18:.38),det,fs);return}
   if(ins==='piano'){[g,end]=adsr(c,d,t,e,v*.9,.004,.5,.12,.15);[1,2,3,4].forEach((h,i)=>{const o=osc(c,'sine',f*h*(1+i*.0007),t,end),og=c.createGain();og.gain.value=[.5,.22,.1,.05][i];chain(o,og,g)})}
   else if(ins==='lead'){[g,end]=adsr(c,d,t,e,v*.45,.02,.2,.7,.1);const lp=filt(c,'lowpass',2400,2);lp.connect(g);const a=osc(c,'sawtooth',f,t,end),b=osc(c,'square',f*1.005,t,end);a.connect(lp);b.connect(lp);vib(c,t,end,f,.006,a,b)}
   else if(ins==='bass'){[g,end]=adsr(c,d,t,e,v*.8,.008,.3,.6,.08);const lp=filt(c,'lowpass',700,1.5);lp.connect(g);osc(c,'sine',f,t,end).connect(g);osc(c,'sawtooth',f,t,end).connect(lp)}
@@ -203,7 +211,9 @@ function findNotes(){const {x,sr}=A,D=Math.max(1,Math.round(sr/11025)),sr2=sr/D,
     if(tau<0){fr.push(null);continue}const a=d[tau-1],b=d[tau],c=d[tau+1],sh=(a-c)/(2*(a-2*b+c)||1);fr.push({m:69+12*Math.log2(sr2/(tau+sh)/440),v:rs[f]})}
   const hop=Hp/sr2,notes=[];let run=[],st=0;const med=a=>{const s=[...a].sort((p,q)=>p-q);return s[s.length>>1]};
   const close=i=>{if(run.length*hop>=.09)notes.push({t:st*hop,dur:run.length*hop,raw:med(run.map(r=>r.m)),vel:Math.max(...run.map(r=>r.v))});run=[]};
-  fr.forEach((p,i)=>{if(p&&run.length&&Math.abs(p.m-med(run.slice(-5).map(r=>r.m)))<.8)run.push(p);else{close(i);if(p){run=[p];st=i}}});close();
+  let pk=0,dip=false; /* a volume dip then rise on the same pitch = a new syllable ("la-la-la") */
+  fr.forEach((p,i)=>{if(p&&run.length&&Math.abs(p.m-med(run.slice(-5).map(r=>r.m)))<.8){pk=Math.max(pk,p.v);if(p.v<pk*.55)dip=true;else if(dip&&p.v>pk*.8){close(i);run=[p];st=i;pk=p.v;dip=false;return}run.push(p)}
+    else{close(i);if(p){run=[p];st=i;pk=p.v;dip=false}}});close();
   const mv=Math.max(...notes.map(n=>n.vel),1e-9);notes.forEach(n=>n.vel=.45+.55*n.vel/mv);return notes}
 function tempo(ts){if(ts.length<4)return 100;let best=100,bs=-1;for(let b=70;b<=170;b+=.5){const g=60/b/2;let cx=0,cy=0;for(const t of ts){const a=2*Math.PI*t/g;cx+=Math.cos(a);cy+=Math.sin(a)}
   const s=Math.hypot(cx,cy)/ts.length*(1-.12*Math.abs(Math.log2(b/100)));if(s>bs){bs=s;best=b}}return Math.round(best)}
