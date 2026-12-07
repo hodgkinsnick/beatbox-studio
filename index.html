@@ -38,6 +38,11 @@ button:focus-visible,.btn:focus-within{outline:3px solid #ff4f1a;outline-offset:
 .layer .sw{flex:none;width:8px;align-self:stretch;border-radius:4px}.layer .meta{flex:1;min-width:0}.layer b{display:block;font-size:15px}.layer small{display:block;color:var(--mute);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .layer input[type=range]{width:100%;margin:4px 0 0;accent-color:#ff4f1a;height:24px}.layer button{flex:none;min-height:40px;padding:0 10px;font-size:13px;background:transparent}
 .layer button[aria-pressed=true]{background:var(--ink);color:var(--bg)}.layer.off{opacity:.55}
+.met{display:flex;align-items:center;gap:8px;margin-top:12px;flex-wrap:wrap}.tempo{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:14px;padding:3px;background:var(--bg)}
+.tempo button{min-width:44px;border:0;font-size:22px;font-weight:800;padding:0;background:transparent}.tempo output{font-size:24px;font-weight:800;min-width:46px;text-align:center;font-variant-numeric:tabular-nums}.tempo .u{font-size:12px;color:var(--mute);margin-right:4px}
+.dots{display:flex;gap:6px;margin:0 4px}.dots i{width:12px;height:12px;border-radius:50%;background:var(--line)}.dots i.on{background:#ff4f1a}.dots i.on:first-child{background:#d0102e}
+#tapBtn,#clkBtn{flex:1;font-size:14px;background:transparent;white-space:nowrap}#clkBtn{min-width:88px}#tapBtn{min-width:56px}#clkBtn[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.lenrow{display:flex;align-items:center;gap:10px;margin:10px 2px 0;font-size:14px;color:var(--mute);flex-wrap:wrap}.lenrow .chips button{min-height:36px}
 .extra{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .extra button,.extra .btn{flex:1 1 auto;font-size:14px;min-height:42px;background:transparent}
 .msg{margin-top:10px;padding:10px 12px;border-radius:10px;background:light-dark(#fff1ea,#2a1a14);font-size:14px}
@@ -61,6 +66,12 @@ button:focus-visible,.btn:focus-within{outline:3px solid #ff4f1a;outline-offset:
 <div class="dev">
   <div class="fig"><canvas id="cv" aria-label="Your track"></canvas></div>
   <p class="st" id="st" aria-live="polite">Loading sounds…</p>
+  <div class="met" id="met">
+    <div class="tempo"><button id="bpmDn" aria-label="Slower">−</button><output id="bpmV" aria-live="polite">90</output><span class="u">BPM</span><button id="bpmUp" aria-label="Faster">+</button></div>
+    <div class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <button id="tapBtn">Tap</button><button id="clkBtn" aria-pressed="true">Click on</button>
+  </div>
+  <div class="lenrow" id="lenRow"><span>First recording:</span><div class="chips" id="barChips"></div></div>
   <div class="main">
     <button id="recBtn"><span class="ico dot"></span><span>Record</span></button>
     <button id="playBtn"><span class="ico tri"></span><span>Play</span></button>
@@ -89,7 +100,7 @@ button:focus-visible,.btn:focus-within{outline:3px solid #ff4f1a;outline-offset:
     <div class="row2"><input id="hfTok" type="password" placeholder="hf_…" autocomplete="off" aria-label="Hugging Face token"><button id="tokSave">Save</button></div>
   </details>
 </div>
-<p class="note">Beatbox “b”, “k” and “ts” for drums. Hum for an 808 bassline. Each recording you add becomes a new layer on top, and your layers play while you record so everything lines up. Headphones help. Drum sounds: Roland TR-808 samples by Michael Fischer, shared free. Your recordings stay on your phone. When you tap Create song, only your beat is sent to Stable Audio 3, a free AI model on Hugging Face, to make the song.</p>
+<p class="note">Set your tempo with − and + or tap it, and you’ll get a 4-count before recording. Beatbox “b”, “k” and “ts” for drums. Hum for an 808 bassline. Each recording you add becomes a new layer on top, and your layers play while you record so everything lines up. Headphones help. Drum sounds: Roland TR-808 samples by Michael Fischer, shared free. Your recordings stay on your phone. When you tap Create song, only your beat is sent to Stable Audio 3, a free AI model on Hugging Face, to make the song.</p>
 </div>
 
 <script>
@@ -111,7 +122,9 @@ try{const j=JSON.parse(localStorage.getItem('bbs-track'));if(j&&j.steps&&j.bars)
 function mixT(){if(!T)return;T.steps=blank();for(const L of T.layers){if(!L.on)continue;for(const r of ROWS)for(let i=0;i<64;i++){const v=L.steps[r][i];if(v)T.steps[r][i]=r==='bass'?v:Math.max(T.steps[r][i],v)}}}
 const saveT=()=>{try{T?localStorage.setItem('bbs-track',JSON.stringify(T)):localStorage.removeItem('bbs-track')}catch(e){}};
 const meta=()=>T||PV;
-const N=()=>(meta()?meta().bars:1)*16,sd=()=>15/(meta()?meta().bpm:90),kitName=()=>(meta()&&meta().bpm>=105)?'trap':'boombap',kit=()=>KITS[kitName()];
+const M={bpm:90,on:true,bars:2};try{Object.assign(M,JSON.parse(localStorage.getItem('bbs-met'))||{})}catch(e){}if(T)M.bpm=T.bpm;
+const saveM=()=>{try{localStorage.setItem('bbs-met',JSON.stringify(M))}catch(e){}};
+const N=()=>(meta()?meta().bars:M.bars)*16,sd=()=>15/(meta()?meta().bpm:M.bpm),kitName=()=>(meta()&&meta().bpm>=105)?'trap':'boombap',kit=()=>KITS[kitName()];
 const swOff=i=>i%2?kit().swing/100*sd()*.34:0;
 const S={sens:50};
 const msg=t=>{$('msg').textContent=t||'';$('msg').hidden=!t};
@@ -139,7 +152,8 @@ function trig(G,row,t,vel,midi){const c=G.c;for(const [name,rate,len,gain] of ki
 function val(src,row,i){return src&&src.steps[row][i]||0}
 function playStep(G,i,t,withPV){if(T&&T.layers){const src=T.layers.filter(L=>L.on);if(withPV&&PV)src.push({steps:PV.steps,vol:1});
   for(const L of src)for(const r of ROWS){const v=L.steps[r][i];if(!v)continue;if(r==='bass')trig(G,'bass',t,.95*L.vol,v);else trig(G,r,t,v*L.vol)}return}for(const r of ROWS){const v=Math.max(val(T,r,i),withPV?val(PV,r,i):0);if(!v)continue;if(r==='bass'){const m=(withPV&&val(PV,r,i))||val(T,r,i);trig(G,'bass',t,.95,m)}else trig(G,r,t,v)}}
-function click(t,acc){const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=acc?1600:1100;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.3,t+.002);g.gain.exponentialRampToValueAtTime(.0001,t+.05);chain(o,g,ac.destination);o.start(t);o.stop(t+.06)}
+/* soft wood-block click, quiet so it guides without taking over */
+function click(t,acc){const o=ac.createOscillator(),g=ac.createGain(),f=filt(ac,'bandpass',acc?1300:950,4);o.type='triangle';o.frequency.value=acc?1300:950;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(acc?.09:.05,t+.003);g.gain.exponentialRampToValueAtTime(.0001,t+.035);chain(o,f,g,ac.destination);o.start(t);o.stop(t+.05)}
 async function loadSamples(){try{const r=await fetch('samples.json');if(!r.ok)throw 0;const j=await r.json(),dc=new OfflineAudioContext(1,1,44100);
     for(const k of ['kick','kick2','snare','snare2','clap','hat','ohat','bass']){const bin=atob(j[k]),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);SMP[k]=await dc.decodeAudioData(u.buffer)}
     ready()}catch(e){say('Could not load the sounds.','Check your connection and reload the page.')}}
@@ -147,10 +161,10 @@ async function loadSamples(){try{const r=await fetch('samples.json');if(!r.ok)th
 /* ---------- playback ---------- */
 let ac=null,G=null,playing=false,timer=0,nextI=0,nextT=0,qd=[],cur=-1,cap=null,quiet=false;
 const AC=()=>{if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();if(!G)G=graph(ac);ac.resume();return ac};
-function sched(){while(nextT<ac.currentTime+.12){const t=nextT+swOff(nextI);if(!quiet)playStep(G,nextI,t,!cap);if(cap&&nextI%4===0)click(nextT,nextI%16===0);qd.push([nextI,t]);nextT+=sd();nextI=(nextI+1)%N()}}
+function sched(){while(nextT<ac.currentTime+.12){const t=nextT+swOff(nextI);if(!quiet)playStep(G,nextI,t,!cap);if(cap&&M.on&&nextI%4===0)click(nextT,nextI%16===0);qd.push([nextI,t]);nextT+=sd();nextI=(nextI+1)%N()}}
 function play(at){AC();if(playing)return;if(typeof player!=='undefined')player.pause();G=graph(ac);playing=true;nextI=0;nextT=at||ac.currentTime+.06;qd=[];timer=setInterval(sched,25);sched();btns();requestAnimationFrame(tick)}
 function stop(){if(!playing)return;playing=false;clearInterval(timer);const o=G;o.out.gain.setTargetAtTime(0,ac.currentTime,.02);setTimeout(()=>o.sum.disconnect(),400);G=null;qd=[];cur=-1;btns();draw()}
-function tick(){if(!playing)return;const now=ac.currentTime;while(qd.length>1&&qd[1][1]<=now)qd.shift();const c=qd.length&&qd[0][1]<=now?qd[0][0]:-1;if(c!==cur){cur=c;draw()}requestAnimationFrame(tick)}
+function tick(){if(!playing)return;const now=ac.currentTime;while(qd.length>1&&qd[1][1]<=now)qd.shift();const c=qd.length&&qd[0][1]<=now?qd[0][0]:-1;if(c!==cur){cur=c;draw();beatDot(c<0?-1:Math.floor(c/4)%4)}requestAnimationFrame(tick)}
 function btns(){$('recBtn').innerHTML=cap?'<span class="ico sq"></span><span>Stop</span>':'<span class="ico dot"></span><span>Record</span>';$('recBtn').classList.toggle('on',!!cap);
   $('playBtn').innerHTML=playing&&!cap?'<span class="ico sq"></span><span>Stop</span>':'<span class="ico tri"></span><span>Play</span>';$('playBtn').disabled=!!cap||!meta();
   $('addBtn').disabled=!PV||!!cap;$('undoBtn').disabled=!hist.length||!!cap;$('mp3Btn').disabled=!T||!!cap;if($('createBtn')){$('createBtn').disabled=!meta()||!!cap||making;$('createBtn').textContent=making?'Creating…':'Create song';if(meta()&&!making&&/Record something first/.test($('songSt').textContent))$('songSt').textContent='Pick a style and tap Create song.'}}
@@ -231,7 +245,7 @@ function build(tr,rel,m){const pv={bpm:m.bpm,bars:m.bars,key:m.key,kind:tr.kind,
   if(tr.kind==='drums')tr.hits.forEach((h,j)=>{const i=steps[j];if(i<0||i>=n)return;pv.steps[h.type][i]=Math.max(pv.steps[h.type][i],h.vel);c[h.type==='ohat'?'hat':h.type]++});
   else{if(m.key==null)pv.key=m.key=detectKey(tr.notes);tr.notes.forEach((nt,j)=>{const i=steps[j];if(i<0||i>=n)return;pv.steps.bass[i]=snap(nt.raw,m.key);c.bass++})}
   return {pv,c}}
-function show(tr,res){PV=res.pv;const c=res.c;
+function show(tr,res){PV=res.pv;M.bpm=PV.bpm;setTimeout(showMet);const c=res.c;
   if(tr.kind==='drums')say(`Heard ${c.kick} kick${c.kick!==1?'s':''}, ${c.snare} snare${c.snare!==1?'s':''} and ${c.hat} hat${c.hat!==1?'s':''}.`,'Tap Play to hear it as a beat, then Add to keep it.');
   else say(`Heard ${c.bass} hummed note${c.bass!==1?'s':''}: that’s your 808 bassline in ${KEYS[PV.key]} minor.`,'Tap Play to hear it, then Add to keep it.');
   btns();draw();stop();play()}
@@ -239,7 +253,7 @@ function show(tr,res){PV=res.pv;const c=res.c;
 function firstTake(tr,offset){let bpm=90;const ev=tr.kind==='drums'?tr.hits.map(h=>h.t):tr.notes.map(n=>n.t);if(tr.kind==='drums'&&ev.length>=4)bpm=Math.min(160,Math.max(70,tempo(ev)));
   const f0=ev[0],bar=60/bpm*4,last=tr.kind==='drums'?ev[ev.length-1]:tr.notes[tr.notes.length-1].t,span=(last-f0)/bar,bars=span<.95?1:span<1.95?2:4;
   return build(tr,ev.map(t=>t-f0),{bpm,bars,key:null})}
-function nextTake(tr,toRel){const ev=tr.kind==='drums'?tr.hits.map(h=>h.t):tr.notes.map(n=>n.t);return build(tr,ev.map(toRel),{bpm:T.bpm,bars:T.bars,key:T.key})}
+function nextTake(tr,toRel){const ev=tr.kind==='drums'?tr.hits.map(h=>h.t):tr.notes.map(n=>n.t),m=T||{bpm:M.bpm,bars:M.bars,key:null};return build(tr,ev.map(toRel),{bpm:m.bpm,bars:m.bars,key:m.key})}
 
 /* ---------- record ---------- */
 async function record(){if(cap){cap.finish();return}if(!SMP.kick)return;AC();msg('');let st;
@@ -253,13 +267,13 @@ async function record(){if(cap){cap.finish();return}if(!SMP.kick)return;AC();msg
     const len=chunks.reduce((a,c)=>a+c.length,0);if(!len||t0===null){say('Nothing was recorded.','Tap Record and try again.');return}
     const buf=new AudioBuffer({length:len,sampleRate:sr,numberOfChannels:1}),all=new Float32Array(len);let o=0;for(const c of chunks){all.set(c,o);o+=c.length}buf.copyToChannel(all,0);
     const tr=translate(buf);if(!tr){say('I didn’t hear anything I could use.','Try again a little louder, closer to the mic.');return}
-    show(tr,T?nextTake(tr,t=>t0+t-lat-loopT):firstTake(tr))};
+    show(tr,loopT?nextTake(tr,t=>t0+t-lat-loopT):firstTake(tr))};
   cap={finish};btns();
-  if(!T){say('Recording… beatbox or hum.','Tap Stop when you’re done (up to 30 seconds).');auto=setTimeout(()=>cap&&cap.finish(),30000);return}
+  if(!T&&!M.on){say('Recording… beatbox or hum.','Tap Stop when you’re done (up to 30 seconds).');auto=setTimeout(()=>cap&&cap.finish(),30000);return}
   /* a track exists: count in one bar, then record exactly one loop while it plays */
-  const bar=sd()*16,beat=sd()*4,cIn=ac.currentTime+.25;loopT=cIn+bar;const endT=loopT+T.bars*bar+.2;for(let b=0;b<4;b++)click(cIn+b*beat,b===0);play(loopT);
-  for(let b=0;b<4;b++)timers.push(setTimeout(()=>say(String(4-b),'Get ready…'),(cIn+b*beat-ac.currentTime)*1000));
-  for(let b=0;b<T.bars;b++)timers.push(setTimeout(()=>say(`Recording… bar ${b+1} of ${T.bars}`,'Beatbox or hum along with your track.'),(loopT+b*bar-ac.currentTime)*1000));
+  const bar=sd()*16,beat=sd()*4,cIn=ac.currentTime+.25;loopT=cIn+bar;const nb=N()/16,endT=loopT+nb*bar+.2;for(let b=0;b<4;b++)click(cIn+b*beat,b===0);play(loopT);
+  for(let b=0;b<4;b++)timers.push(setTimeout(()=>{say(String(4-b),'Get ready…');beatDot(b)},(cIn+b*beat-ac.currentTime)*1000));timers.push(setTimeout(()=>beatDot(-1),(loopT-ac.currentTime)*1000-30));
+  for(let b=0;b<nb;b++)timers.push(setTimeout(()=>say(`Recording… bar ${b+1} of ${nb}`,T?'Beatbox or hum along with your track.':'Beatbox or hum to the click.'),(loopT+b*bar-ac.currentTime)*1000));
   auto=setTimeout(()=>cap&&cap.finish(),(endT-ac.currentTime)*1000)}
 async function useFile(f){if(!SMP.kick)return;AC();msg('');say('Listening…');
   try{const buf=await ac.decodeAudioData(await f.arrayBuffer()),tr=translate(buf);if(!tr){say('I didn’t hear anything I could use in that file.');return}
@@ -273,10 +287,10 @@ $('playBtn').onclick=()=>{if(!meta())return;playing?stop():play()};
 $('addBtn').onclick=()=>{if(!PV)return;pushH();
   if(!T)T={bpm:PV.bpm,bars:PV.bars,key:PV.key,layers:[],steps:blank()};if(T.key==null&&PV.key!=null)T.key=PV.key;
   const hum=PV.kind==='hum',k=T.layers.filter(L=>(L.kind==='hum')===hum).length+1;T.layers.push({id:Date.now(),name:(hum?'808 bass ':'Beat ')+k,kind:PV.kind||'drums',steps:PV.steps,on:true,vol:1});mixT();
-  PV=null;saveT();btns();draw();say(`Added as layer ${T.layers.length}.`,'Tap Record to layer another part on top. Your layers play while you record so it lines up.');showLayers()};
-$('undoBtn').onclick=()=>{if(!hist.length)return;T=JSON.parse(hist.pop());PV=null;saveT();stop();btns();draw();showLayers();say('Undone.')};
+  PV=null;saveT();btns();draw();showMet();say(`Added as layer ${T.layers.length}.`,'Tap Record to layer another part on top. Your layers play while you record so it lines up.');showLayers()};
+$('undoBtn').onclick=()=>{if(!hist.length)return;T=JSON.parse(hist.pop());PV=null;if(T)M.bpm=T.bpm;saveT();stop();btns();draw();showLayers();showMet();say('Undone.')};
 $('newBtn').onclick=e=>{const b=e.currentTarget;if(!b.dataset.arm){b.dataset.arm=1;b.textContent='Tap again to clear';setTimeout(()=>{delete b.dataset.arm;b.textContent='Start over'},3000);return}
-  delete b.dataset.arm;b.textContent='Start over';pushH();T=null;PV=null;saveT();stop();btns();draw();showLayers();say('Fresh start.','Tap Record and beatbox or hum anything.')};
+  delete b.dataset.arm;b.textContent='Start over';pushH();T=null;PV=null;saveT();stop();btns();draw();showLayers();showMet();say('Fresh start.','Tap Record and beatbox or hum anything.')};
 $('up').onchange=e=>{const f=e.target.files[0];if(f)useFile(f);e.target.value=''};
 let dl=null;(async()=>{try{dl=window.claude&&await window.claude.use('downloads')}catch(e){}})();
 const lame=()=>window.lamejs?Promise.resolve():new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/lamejs/1.2.1/lame.min.js';s.onload=res;s.onerror=rej;document.head.appendChild(s)});
@@ -364,8 +378,21 @@ function showLayers(){const box=$('layers');box.innerHTML='';if(!T||!T.layers.le
     const del=document.createElement('button');del.textContent='Delete';del.onclick=()=>{if(!del.dataset.arm){del.dataset.arm=1;del.textContent='Sure?';setTimeout(()=>{delete del.dataset.arm;del.textContent='Delete'},3000);return}
       pushH();T.layers=T.layers.filter(x=>x!==L);if(!T.layers.length){T=null;stop()}else mixT();saveT();btns();draw();showLayers();say('Layer deleted.','Tap Undo to bring it back.')};
     row.append(mu,del);box.append(row)})}
+function beatDot(k){document.querySelectorAll('#met .dots i').forEach((d,j)=>d.classList.toggle('on',j===k))}
+function setBpm(v){M.bpm=Math.max(60,Math.min(180,Math.round(v)));if(T){T.bpm=M.bpm;saveT()}if(PV)PV.bpm=M.bpm;saveM();showMet()}
+function showMet(){$('bpmV').textContent=M.bpm;$('clkBtn').setAttribute('aria-pressed',M.on);$('clkBtn').textContent=M.on?'Click on':'Click off';
+  $('lenRow').hidden=!!T;if(!T)chips($('barChips'),[[1,'1 bar'],[2,'2 bars'],[4,'4 bars']].concat(M.on?[]:[]),()=>M.bars,v=>{M.bars=v;saveM()});
+  $('lenRow').querySelector('span').textContent=M.on?'First recording:':'Click is off: record freely and the app finds your speed.';$('barChips').hidden=!M.on}
+function hold(btn,d){let t1=0,t2=0;const go=()=>setBpm(M.bpm+d),end=()=>{clearTimeout(t1);clearInterval(t2)};
+  btn.addEventListener('pointerdown',e=>{e.preventDefault();go();t1=setTimeout(()=>t2=setInterval(go,70),400)});['pointerup','pointerleave','pointercancel'].forEach(ev=>btn.addEventListener(ev,end))}
+hold($('bpmDn'),-1);hold($('bpmUp'),1);
+$('clkBtn').onclick=()=>{M.on=!M.on;saveM();showMet()};
+let taps=[];$('tapBtn').onclick=()=>{const now=performance.now();taps=taps.filter(t=>now-t<2500);taps.push(now);if(taps.length>=2){const g=(taps[taps.length-1]-taps[0])/(taps.length-1);setBpm(60000/g)}};
+/* hear the click while setting the tempo */
+let metOn=false,metTimer=0;function metPreview(){AC();if(metOn||playing||cap)return;metOn=true;let t=ac.currentTime+.05,k=0;const run=()=>{while(t<ac.currentTime+.15){click(t,k%4===0);t+=60/M.bpm;k++}};run();metTimer=setInterval(run,40);setTimeout(()=>{clearInterval(metTimer);metOn=false},2600)}
+['bpmDn','bpmUp','tapBtn'].forEach(id=>$(id).addEventListener('click',()=>{if(M.on)metPreview()}));
 function ready(){btns();draw();say(T?'Your track is ready. Tap Play, or Record to add another part.':'Tap Record and beatbox or hum anything.','Then Play to hear it as music, and Add to keep it.')}
-btns();draw();showLayers();loadSamples();
+btns();draw();showLayers();showMet();loadSamples();
 }
 </script>
 </body></html>
