@@ -37,6 +37,17 @@ button:focus-visible,.btn:focus-within{outline:3px solid #ff4f1a;outline-offset:
 .extra button,.extra .btn{flex:1 1 auto;font-size:14px;min-height:42px;background:transparent}
 .msg{margin-top:10px;padding:10px 12px;border-radius:10px;background:light-dark(#fff1ea,#2a1a14);font-size:14px}
 .note{font-size:13px;color:var(--mute);margin-top:14px}
+.song{margin-top:18px}.song h2{margin:2px 4px 0;font-size:24px;font-weight:800;letter-spacing:-.01em}.sub2{margin:2px 4px 12px;color:var(--mute);font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{min-height:40px;border-radius:999px;font-size:14px;background:transparent}.chips button[aria-checked=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#desc,#hfTok{width:100%;min-height:44px;margin-top:10px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:15px Archivo,sans-serif}
+.row2{display:flex;align-items:center;gap:10px;margin-top:10px}.row2 #hfTok{margin:0;flex:1}.lbl{font-size:14px;color:var(--mute)}
+.create{width:100%;margin-top:12px;min-height:64px;border:0;border-radius:18px;font-size:19px;font-weight:800;color:#fff;background:linear-gradient(100deg,#7b2ff7,#d0102e 55%,#ff4f1a);box-shadow:inset 0 -5px 0 #0003}
+.st2{margin:10px 4px 0;font-size:15px;font-weight:600;min-height:24px}
+.songrow{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.songrow:first-child{margin-top:8px}
+.songrow .pp{flex:none;width:48px;min-height:48px;border-radius:50%;border:0;color:#fff;background:#ff4f1a;padding:0}.songrow .meta{flex:1;min-width:0}.songrow b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.songrow small{color:var(--mute);font-size:13px}.songrow .bar{height:4px;border-radius:2px;background:var(--line);margin-top:6px;overflow:hidden}.songrow .bar i{display:block;height:100%;width:0;background:#ff4f1a}
+.songrow .sm{min-height:40px;padding:0 10px;font-size:13px;background:transparent}
+.tok{margin-top:14px;font-size:14px;color:var(--mute)}.tok summary{cursor:pointer;min-height:32px}.tok p{margin:6px 0}
 @media(prefers-reduced-motion:reduce){#recBtn.on{animation:none}}
 </style></head><body>
 <div class="band">
@@ -58,7 +69,21 @@ button:focus-visible,.btn:focus-within{outline:3px solid #ff4f1a;outline-offset:
     <label class="btn"><input type="file" id="up" accept="audio/*,video/*">Use a recording</label>
   </div>
 </div>
-<p class="note">Beatbox “b”, “k” and “ts” for drums. Hum for an 808 bassline. Each new recording plays along with your track so it lines up. Headphones help. Drum sounds: Roland TR-808 samples by Michael Fischer, shared free. Everything stays on your device.</p>
+<div class="dev song" id="songCard">
+  <h2>Make it a song</h2>
+  <p class="sub2">AI turns your track into a full produced song. You get two versions each time.</p>
+  <div class="chips" id="styles" role="radiogroup" aria-label="Style"></div>
+  <input id="desc" type="text" maxlength="120" placeholder="Describe it (optional): sad piano, rainy night…" aria-label="Describe your song">
+  <div class="row2"><span class="lbl">Length</span><div class="chips" id="lens" role="radiogroup" aria-label="Length"></div></div>
+  <button id="createBtn" class="create" disabled>Create song</button>
+  <p class="st2" id="songSt" aria-live="polite">Record something first, then come back here.</p>
+  <div id="songs"></div>
+  <details class="tok"><summary>Get more free songs</summary>
+    <p>Without an account you get a few free songs a day. Add your free Hugging Face token for more. It's saved only on this phone.</p>
+    <div class="row2"><input id="hfTok" type="password" placeholder="hf_…" autocomplete="off" aria-label="Hugging Face token"><button id="tokSave">Save</button></div>
+  </details>
+</div>
+<p class="note">Beatbox “b”, “k” and “ts” for drums. Hum for an 808 bassline. Each new recording plays along with your track so it lines up. Headphones help. Drum sounds: Roland TR-808 samples by Michael Fischer, shared free. Your recordings stay on your phone. When you tap Create song, only your beat is sent to Stable Audio 3, a free AI model on Hugging Face, to make the song.</p>
 </div>
 
 <script>
@@ -114,12 +139,12 @@ async function loadSamples(){try{const r=await fetch('samples.json');if(!r.ok)th
 let ac=null,G=null,playing=false,timer=0,nextI=0,nextT=0,qd=[],cur=-1,cap=null,quiet=false;
 const AC=()=>{if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();if(!G)G=graph(ac);ac.resume();return ac};
 function sched(){while(nextT<ac.currentTime+.12){const t=nextT+swOff(nextI);if(!quiet)playStep(G,nextI,t,!cap);if(cap&&nextI%4===0)click(nextT,nextI%16===0);qd.push([nextI,t]);nextT+=sd();nextI=(nextI+1)%N()}}
-function play(at){AC();if(playing)return;G=graph(ac);playing=true;nextI=0;nextT=at||ac.currentTime+.06;qd=[];timer=setInterval(sched,25);sched();btns();requestAnimationFrame(tick)}
+function play(at){AC();if(playing)return;if(typeof player!=='undefined')player.pause();G=graph(ac);playing=true;nextI=0;nextT=at||ac.currentTime+.06;qd=[];timer=setInterval(sched,25);sched();btns();requestAnimationFrame(tick)}
 function stop(){if(!playing)return;playing=false;clearInterval(timer);const o=G;o.out.gain.setTargetAtTime(0,ac.currentTime,.02);setTimeout(()=>o.sum.disconnect(),400);G=null;qd=[];cur=-1;btns();draw()}
 function tick(){if(!playing)return;const now=ac.currentTime;while(qd.length>1&&qd[1][1]<=now)qd.shift();const c=qd.length&&qd[0][1]<=now?qd[0][0]:-1;if(c!==cur){cur=c;draw()}requestAnimationFrame(tick)}
 function btns(){$('recBtn').innerHTML=cap?'<span class="ico sq"></span><span>Stop</span>':'<span class="ico dot"></span><span>Record</span>';$('recBtn').classList.toggle('on',!!cap);
   $('playBtn').innerHTML=playing&&!cap?'<span class="ico sq"></span><span>Stop</span>':'<span class="ico tri"></span><span>Play</span>';$('playBtn').disabled=!!cap||!meta();
-  $('addBtn').disabled=!PV||!!cap;$('undoBtn').disabled=!hist.length||!!cap;$('mp3Btn').disabled=!T||!!cap}
+  $('addBtn').disabled=!PV||!!cap;$('undoBtn').disabled=!hist.length||!!cap;$('mp3Btn').disabled=!T||!!cap;if($('createBtn')){$('createBtn').disabled=!meta()||!!cap||making;$('createBtn').textContent=making?'Creating…':'Create song';if(meta()&&!making&&/Record something first/.test($('songSt').textContent))$('songSt').textContent='Pick a style and tap Create song.'}}
 
 /* ---------- screen ---------- */
 const cv=$('cv');
@@ -245,12 +270,81 @@ $('newBtn').onclick=e=>{const b=e.currentTarget;if(!b.dataset.arm){b.dataset.arm
 $('up').onchange=e=>{const f=e.target.files[0];if(f)useFile(f);e.target.value=''};
 let dl=null;(async()=>{try{dl=window.claude&&await window.claude.use('downloads')}catch(e){}})();
 const lame=()=>window.lamejs?Promise.resolve():new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/lamejs/1.2.1/lame.min.js';s.onload=res;s.onerror=rej;document.head.appendChild(s)});
+async function toMp3(buf){await lame();const ch=Math.min(2,buf.numberOfChannels),enc=new lamejs.Mp3Encoder(ch,buf.sampleRate,192),parts=[],I=d=>{const o=new Int16Array(d.length);for(let i=0;i<d.length;i++)o[i]=Math.max(-1,Math.min(1,d[i]))*32767;return o},
+    L=I(buf.getChannelData(0)),R=ch>1?I(buf.getChannelData(1)):null;
+  for(let i=0;i<L.length;i+=1152){const b=R?enc.encodeBuffer(L.subarray(i,i+1152),R.subarray(i,i+1152)):enc.encodeBuffer(L.subarray(i,i+1152));if(b.length)parts.push(new Uint8Array(b));if(i%(1152*200)===0)await new Promise(r=>setTimeout(r))}
+  const f=enc.flush();if(f.length)parts.push(new Uint8Array(f));return new Blob(parts,{type:'audio/mpeg'})}
+async function saveBlob(blob,name){try{if(dl)await dl.save({filename:name,data:blob});else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove()}return true}catch(e){return false}}
 $('mp3Btn').onclick=async()=>{if(!T)return;say('Making your MP3…');
   try{const loops=4,sr=44100,keep=PV;PV=null;const len=Math.ceil((loops*N()*sd()+2.5)*sr),c=new OfflineAudioContext(2,len,sr),g=graph(c);for(let k=0;k<loops*N();k++){const i=k%N();playStep(g,i,.02+k*sd()+swOff(i),false)}PV=keep;
-    const buf=await c.startRendering();await lame();const enc=new lamejs.Mp3Encoder(2,sr,192),parts=[],I=d=>{const o=new Int16Array(d.length);for(let i=0;i<d.length;i++)o[i]=Math.max(-1,Math.min(1,d[i]))*32767;return o},L=I(buf.getChannelData(0)),R=I(buf.getChannelData(1));
-    for(let i=0;i<L.length;i+=1152){const b=enc.encodeBuffer(L.subarray(i,i+1152),R.subarray(i,i+1152));if(b.length)parts.push(new Uint8Array(b))}const f=enc.flush();if(f.length)parts.push(new Uint8Array(f));
-    const blob=new Blob(parts,{type:'audio/mpeg'}),name='my-beat.mp3';if(dl)await dl.save({filename:name,data:blob});else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove()}say('MP3 saved.')}
-  catch(e){say(e&&e.code==='declined'?'MP3 save cancelled.':'Couldn’t save the MP3 here.',e&&e.code==='declined'?'':'Try in a browser.')}};
+    const blob=await toMp3(await c.startRendering());say(await saveBlob(blob,'my-beat.mp3')?'MP3 saved.':'MP3 save cancelled.')}
+  catch(e){say('Couldn’t save the MP3 here.','Try in a browser.')}};
+/* ---------- make it a song (free AI: Stable Audio 3 on Hugging Face) ---------- */
+const SPACE='https://stabilityai-stable-audio-3.hf.space';
+const STYLES=[['Boom bap','boom bap hip hop beat, punchy dusty drums, deep bass, soulful sampled piano and strings, vinyl texture'],
+  ['Trap','trap beat, hard 808 bass, crisp rolling hi-hats, dark piano melody, atmospheric synth pads'],
+  ['Lo-fi','lofi hip hop, mellow jazzy rhodes chords, soft dusty drums, warm bass, vinyl crackle, relaxing'],
+  ['R&B','smooth R&B beat, lush electric piano chords, warm sub bass, crisp finger snaps, silky synth lead'],
+  ['Drill','drill beat, sliding 808 bass, choppy hi-hats, dark orchestral strings, menacing'],
+  ['G-funk','west coast g-funk beat, whiny synth lead, funky bassline, laid-back drums']];
+const LENS=[[30,'30 sec'],[60,'1 min'],[120,'2 min']];
+let style=+(localStorage.getItem('bbs-style')||0),slen=+(localStorage.getItem('bbs-len')||60),making=false;
+function chips(el,items,cur,set){el.innerHTML='';items.forEach(([v,l])=>{const b=document.createElement('button');b.type='button';b.role='radio';b.textContent=l;b.setAttribute('aria-checked',v===cur());b.onclick=()=>{set(v);chips(el,items,cur,set)};el.append(b)})}
+chips($('styles'),STYLES.map((s,i)=>[i,s[0]]),()=>style,v=>{style=v;localStorage.setItem('bbs-style',v)});
+chips($('lens'),LENS,()=>slen,v=>{slen=v;localStorage.setItem('bbs-len',v)});
+$('hfTok').value=localStorage.getItem('bbs-hf')||'';
+$('tokSave').onclick=()=>{const v=$('hfTok').value.trim();v?localStorage.setItem('bbs-hf',v):localStorage.removeItem('bbs-hf');$('songSt').textContent=v?'Token saved on this phone.':'Token removed.'};
+const auth=()=>{const t=localStorage.getItem('bbs-hf');return t?{Authorization:'Bearer '+t}:{}};
+/* your track, looped to the song length, becomes the guide the AI builds on */
+async function renderGuide(sec){const sr=22050,c=new OfflineAudioContext(1,Math.ceil(sec*sr),sr),g=graph(c),steps=Math.floor(sec/sd());
+  for(let k=0;k<steps;k++){const i=k%N();playStep(g,i,k*sd()+swOff(i),true)}return c.startRendering()}
+function wav16(buf){const d=buf.getChannelData(0),n=d.length,b=new ArrayBuffer(44+n*2),v=new DataView(b),w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+  w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,buf.sampleRate,true);v.setUint32(28,buf.sampleRate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++)v.setInt16(44+i*2,Math.max(-1,Math.min(1,d[i]))*32767,true);return new Blob([b],{type:'audio/wav'})}
+async function aiCall(path,noise,prompt,sec){
+  const r=await fetch(SPACE+'/gradio_api/call/infer_advanced',{method:'POST',headers:{'Content-Type':'application/json',...auth()},
+    body:JSON.stringify({data:['medium',prompt,'low quality, noisy, distorted, muddy, vocals, singing',sec,8,1,'pingpong',-1,1,1,6,true,{path,meta:{_type:'gradio.FileData'}},noise,null,0,0,0]})});
+  if(!r.ok)throw new Error('busy '+r.status);const {event_id}=await r.json();
+  const s=await fetch(SPACE+'/gradio_api/call/infer_advanced/'+event_id,{headers:auth()}),txt=await s.text();
+  const ev=[...txt.matchAll(/event: (\w+)\ndata: (.*)/g)],last=ev[ev.length-1];
+  if(!last||last[1]!=='complete'){let m='';try{m=JSON.parse(last[2])}catch(e){m=last&&last[2]}throw new Error(String(m&&m.error||m||'failed'))}
+  const out=JSON.parse(last[2])[0],f=await fetch(out.url,{headers:auth()});if(!f.ok)throw new Error('download '+f.status);return f.arrayBuffer()}
+async function finishSong(ab){const b=await ac.decodeAudioData(ab);let pk=0;for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i++)pk=Math.max(pk,Math.abs(d[i]))}
+  let ss=0,n=0;for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i+=4){ss+=d[i]*d[i];n++}}
+  const rms=Math.sqrt(ss/(n||1)),g=Math.min(4,Math.max(1,.22/(rms||1)));let pk2=0;  /* louder like a finished master, with a soft limiter */
+  for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i++){d[i]=Math.tanh(d[i]*g*1.1)/1.1;pk2=Math.max(pk2,Math.abs(d[i]))}}
+  const k=pk2>0?.89/pk2:1;for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i++)d[i]*=k}return toMp3(b)}
+async function create(){if(making||!meta())return;making=true;AC();stop();btns();const st=$('songSt'),sec=slen,m=meta();
+  const prompt=`${STYLES[style][1]}${$('desc').value.trim()?', '+$('desc').value.trim():''}, ${m.bpm} BPM${m.key!=null?', '+KEYS[m.key]+' minor':''}, instrumental, studio quality, professionally mixed and mastered`;
+  try{st.textContent='Getting your track ready…';const fd=new FormData();fd.append('files',wav16(await renderGuide(sec)),'guide.wav');
+    const up=await fetch(SPACE+'/gradio_api/upload',{method:'POST',headers:auth(),body:fd});if(!up.ok)throw new Error('upload '+up.status);const [path]=await up.json();
+    st.textContent='Making your song… about 20–40 seconds.';
+    const vers=[[.6,'Close to your beat'],[.8,'More creative']];let done=0,fails=[];
+    for(const [nz,lab] of vers){try{const mp3=await finishSong(await aiCall(path,nz,prompt,sec));
+      const s={id:Date.now()+Math.random(),name:`${STYLES[style][0]} · ${lab}`,when:Date.now(),sec,blob:mp3};await dbPut(s);songs.unshift(s);showSongs();st.textContent=++done===1?'First version is ready! Making the second…':'Done. Tap play to hear them.'}
+      catch(e){fails.push(e);if(/quota|limit|zerogpu|exceeded/i.test(String(e&&e.message)))break}}
+    if(!done)throw fails[0];if(fails.length)st.textContent='One version is ready. Not enough free AI time left today for the second.'}
+  catch(e){const t=String(e&&e.message||e);console.warn(t);
+    st.textContent=/quota|limit|zerogpu|exceeded/i.test(t)?(localStorage.getItem('bbs-hf')?'You’ve used today’s free AI time. It refills: try again later or tomorrow.':'You’ve used today’s free AI songs. Add a free Hugging Face token below for more, or try again tomorrow.'):
+      /fetch|network|load failed/i.test(t)?(window.self!==window.top?'Songs can’t be made inside this viewer. Open hodgkinsnick.github.io/beatbox-studio to make songs.':'Couldn’t reach the AI. Check your connection and try again.'):'The AI is busy right now. Try again in a minute.'}
+  making=false;btns()}
+$('createBtn').onclick=create;
+/* saved songs live on this phone (IndexedDB) */
+let songs=[],dbp=null,player=new Audio(),playingId=null;
+const db=()=>dbp||(dbp=new Promise((res,rej)=>{const r=indexedDB.open('bbs-songs',1);r.onupgradeneeded=()=>r.result.createObjectStore('s',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
+const dbDo=(mode,f)=>db().then(d=>new Promise((res,rej)=>{const t=d.transaction('s',mode),q=f(t.objectStore('s'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)}));
+const dbPut=s=>dbDo('readwrite',o=>o.put(s)).catch(()=>{}),dbDel=id=>dbDo('readwrite',o=>o.delete(id)).catch(()=>{});
+dbDo('readonly',o=>o.getAll()).then(a=>{songs=(a||[]).sort((p,q)=>q.when-p.when);showSongs()}).catch(()=>{});
+function showSongs(){const box=$('songs');box.innerHTML='';for(const s of songs){const row=document.createElement('div');row.className='songrow';
+    const pp=document.createElement('button');pp.className='pp';pp.setAttribute('aria-label','Play '+s.name);pp.innerHTML=`<span class="ico ${playingId===s.id&&!player.paused?'sq':'tri'}"></span>`;
+    pp.onclick=()=>{if(playingId===s.id&&!player.paused){player.pause()}else{stop();if(playingId!==s.id){if(player.src)URL.revokeObjectURL(player.src);player.src=URL.createObjectURL(s.blob);playingId=s.id}player.play()}};
+    const me=document.createElement('div');me.className='meta';const d=new Date(s.when);me.innerHTML=`<b></b><small>${Math.round(s.sec)} sec · ${d.toLocaleDateString(undefined,{month:'short',day:'numeric'})} ${d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}</small><div class="bar"><i></i></div>`;me.querySelector('b').textContent=s.name;
+    const sv=document.createElement('button');sv.className='sm';sv.textContent='Save';sv.onclick=()=>saveBlob(s.blob,`my-song-${s.name.split(' · ')[0].toLowerCase().replace(/\W+/g,'-')}.mp3`);
+    const del=document.createElement('button');del.className='sm';del.textContent='Delete';del.onclick=()=>{if(!del.dataset.arm){del.dataset.arm=1;del.textContent='Sure?';setTimeout(()=>{delete del.dataset.arm;del.textContent='Delete'},3000);return}
+      if(playingId===s.id){player.pause();playingId=null}songs=songs.filter(x=>x!==s);dbDel(s.id);showSongs()};
+    row.dataset.id=s.id;row.append(pp,me,sv,del);box.append(row)}}
+player.onplay=player.onpause=player.onended=showSongs;
+player.ontimeupdate=()=>{const r=document.querySelector(`.songrow[data-id="${playingId}"] .bar i`);if(r&&player.duration)r.style.width=(player.currentTime/player.duration*100)+'%'};
 function ready(){btns();draw();say(T?'Your track is ready. Tap Play, or Record to add another part.':'Tap Record and beatbox or hum anything.','Then Play to hear it as music, and Add to keep it.')}
 btns();draw();loadSamples();
 }
