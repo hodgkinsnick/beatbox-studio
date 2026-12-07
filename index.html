@@ -33,6 +33,11 @@ button:focus-visible,.btn:focus-within{outline:3px solid #ff4f1a;outline-offset:
 #recBtn{background:#d0102e}#recBtn.on{animation:blink 1s steps(2) infinite}@keyframes blink{50%{background:#7a0a1c}}
 #playBtn{background:#ff4f1a}#addBtn{background:#0f8a84}
 .ico{width:16px;height:16px;display:inline-block;background:currentColor}.dot{border-radius:50%}.tri{clip-path:polygon(0 0,100% 50%,0 100%)}.sq{border-radius:3px}.plus{clip-path:polygon(40% 0,60% 0,60% 40%,100% 40%,100% 60%,60% 60%,60% 100%,40% 100%,40% 60%,0 60%,0 40%,40% 40%)}
+.layers-h{margin:16px 4px 4px;font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.layer{display:flex;align-items:center;gap:10px;padding:8px 10px;margin-top:6px;border:1px solid var(--line);border-radius:14px;background:var(--bg)}
+.layer .sw{flex:none;width:8px;align-self:stretch;border-radius:4px}.layer .meta{flex:1;min-width:0}.layer b{display:block;font-size:15px}.layer small{display:block;color:var(--mute);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.layer input[type=range]{width:100%;margin:4px 0 0;accent-color:#ff4f1a;height:24px}.layer button{flex:none;min-height:40px;padding:0 10px;font-size:13px;background:transparent}
+.layer button[aria-pressed=true]{background:var(--ink);color:var(--bg)}.layer.off{opacity:.55}
 .extra{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .extra button,.extra .btn{flex:1 1 auto;font-size:14px;min-height:42px;background:transparent}
 .msg{margin-top:10px;padding:10px 12px;border-radius:10px;background:light-dark(#fff1ea,#2a1a14);font-size:14px}
@@ -61,6 +66,7 @@ button:focus-visible,.btn:focus-within{outline:3px solid #ff4f1a;outline-offset:
     <button id="playBtn"><span class="ico tri"></span><span>Play</span></button>
     <button id="addBtn" disabled><span class="ico plus"></span><span>Add</span></button>
   </div>
+  <div id="layers" aria-label="Layers"></div>
   <div class="msg" id="msg" hidden></div>
   <div class="extra">
     <button id="undoBtn" disabled>Undo</button>
@@ -83,7 +89,7 @@ button:focus-visible,.btn:focus-within{outline:3px solid #ff4f1a;outline-offset:
     <div class="row2"><input id="hfTok" type="password" placeholder="hf_…" autocomplete="off" aria-label="Hugging Face token"><button id="tokSave">Save</button></div>
   </details>
 </div>
-<p class="note">Beatbox “b”, “k” and “ts” for drums. Hum for an 808 bassline. Each new recording plays along with your track so it lines up. Headphones help. Drum sounds: Roland TR-808 samples by Michael Fischer, shared free. Your recordings stay on your phone. When you tap Create song, only your beat is sent to Stable Audio 3, a free AI model on Hugging Face, to make the song.</p>
+<p class="note">Beatbox “b”, “k” and “ts” for drums. Hum for an 808 bassline. Each recording you add becomes a new layer on top, and your layers play while you record so everything lines up. Headphones help. Drum sounds: Roland TR-808 samples by Michael Fischer, shared free. Your recordings stay on your phone. When you tap Create song, only your beat is sent to Stable Audio 3, a free AI model on Hugging Face, to make the song.</p>
 </div>
 
 <script>
@@ -100,7 +106,9 @@ const KITS={
 /* ---------- state ---------- */
 const blank=()=>Object.fromEntries(ROWS.map(r=>[r,new Array(64).fill(0)]));
 let T=null,PV=null,hist=[];   /* T = the track; PV = the last recording, translated, waiting to be added */
-try{const j=JSON.parse(localStorage.getItem('bbs-track'));if(j&&j.steps&&j.bars)T=j}catch(e){}
+try{const j=JSON.parse(localStorage.getItem('bbs-track'));if(j&&j.steps&&j.bars){T=j;if(!T.layers)T.layers=[{id:1,name:'Layer 1',kind:'drums',steps:T.steps,on:true,vol:1}]}}catch(e){}
+/* every recording you add is its own layer; T.steps is the mix of the layers that are switched on */
+function mixT(){if(!T)return;T.steps=blank();for(const L of T.layers){if(!L.on)continue;for(const r of ROWS)for(let i=0;i<64;i++){const v=L.steps[r][i];if(v)T.steps[r][i]=r==='bass'?v:Math.max(T.steps[r][i],v)}}}
 const saveT=()=>{try{T?localStorage.setItem('bbs-track',JSON.stringify(T)):localStorage.removeItem('bbs-track')}catch(e){}};
 const meta=()=>T||PV;
 const N=()=>(meta()?meta().bars:1)*16,sd=()=>15/(meta()?meta().bpm:90),kitName=()=>(meta()&&meta().bpm>=105)?'trap':'boombap',kit=()=>KITS[kitName()];
@@ -129,7 +137,8 @@ function trig(G,row,t,vel,midi){const c=G.c;for(const [name,rate,len,gain] of ki
     if(row==='hat')choke('ohat');if(row==='ohat')G.ch.ohat={g,t};if(row==='bass'&&name==='bass'){choke('bass');G.ch.bass={g,t}}
     s.start(t);s.stop(t+buf.duration/s.playbackRate.value+.05)}}
 function val(src,row,i){return src&&src.steps[row][i]||0}
-function playStep(G,i,t,withPV){for(const r of ROWS){const v=Math.max(val(T,r,i),withPV?val(PV,r,i):0);if(!v)continue;if(r==='bass'){const m=(withPV&&val(PV,r,i))||val(T,r,i);trig(G,'bass',t,.95,m)}else trig(G,r,t,v)}}
+function playStep(G,i,t,withPV){if(T&&T.layers){const src=T.layers.filter(L=>L.on);if(withPV&&PV)src.push({steps:PV.steps,vol:1});
+  for(const L of src)for(const r of ROWS){const v=L.steps[r][i];if(!v)continue;if(r==='bass')trig(G,'bass',t,.95*L.vol,v);else trig(G,r,t,v*L.vol)}return}for(const r of ROWS){const v=Math.max(val(T,r,i),withPV?val(PV,r,i):0);if(!v)continue;if(r==='bass'){const m=(withPV&&val(PV,r,i))||val(T,r,i);trig(G,'bass',t,.95,m)}else trig(G,r,t,v)}}
 function click(t,acc){const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=acc?1600:1100;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.3,t+.002);g.gain.exponentialRampToValueAtTime(.0001,t+.05);chain(o,g,ac.destination);o.start(t);o.stop(t+.06)}
 async function loadSamples(){try{const r=await fetch('samples.json');if(!r.ok)throw 0;const j=await r.json(),dc=new OfflineAudioContext(1,1,44100);
     for(const k of ['kick','kick2','snare','snare2','clap','hat','ohat','bass']){const bin=atob(j[k]),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);SMP[k]=await dc.decodeAudioData(u.buffer)}
@@ -217,7 +226,7 @@ function snap(r,key){let best=Math.round(r),bd=99;for(let m=Math.floor(r)-6;m<=M
 function translate(buf){prep(buf);const notes=findNotes(),voiced=notes.reduce((a,n)=>a+n.dur,0),hits=findHits();
   const span=Math.max(.5,(hits.length?hits[hits.length-1].t-hits[0].t:0),(notes.length?notes[notes.length-1].t+notes[notes.length-1].dur-notes[0].t:0));
   if(notes.length>=2&&voiced>span*.35)return {kind:'hum',notes};if(hits.length)return {kind:'drums',hits};if(notes.length)return {kind:'hum',notes};return null}
-function build(tr,rel,m){const pv={bpm:m.bpm,bars:m.bars,key:m.key,steps:blank()},n=m.bars*16,c={kick:0,snare:0,hat:0,bass:0};
+function build(tr,rel,m){const pv={bpm:m.bpm,bars:m.bars,key:m.key,kind:tr.kind,steps:blank()},n=m.bars*16,c={kick:0,snare:0,hat:0,bass:0};
   const prev=PV;PV=pv;const steps=toSteps(rel);PV=prev;  /* toSteps reads the tempo from meta() */
   if(tr.kind==='drums')tr.hits.forEach((h,j)=>{const i=steps[j];if(i<0||i>=n)return;pv.steps[h.type][i]=Math.max(pv.steps[h.type][i],h.vel);c[h.type==='ohat'?'hat':h.type]++});
   else{if(m.key==null)pv.key=m.key=detectKey(tr.notes);tr.notes.forEach((nt,j)=>{const i=steps[j];if(i<0||i>=n)return;pv.steps.bass[i]=snap(nt.raw,m.key);c.bass++})}
@@ -262,11 +271,12 @@ const pushH=()=>{hist.push(JSON.stringify(T));if(hist.length>30)hist.shift()};
 $('recBtn').onclick=record;
 $('playBtn').onclick=()=>{if(!meta())return;playing?stop():play()};
 $('addBtn').onclick=()=>{if(!PV)return;pushH();
-  if(!T)T=PV;else{for(const r of ROWS)for(let i=0;i<64;i++){const v=PV.steps[r][i];if(v)T.steps[r][i]=r==='bass'?v:Math.max(T.steps[r][i],v)}if(T.key==null&&PV.key!=null)T.key=PV.key}
-  PV=null;saveT();btns();draw();say('Added to your track.','Tap Record to add another part. Your track plays while you record so it lines up.')};
-$('undoBtn').onclick=()=>{if(!hist.length)return;T=JSON.parse(hist.pop());PV=null;saveT();stop();btns();draw();say('Undone.')};
+  if(!T)T={bpm:PV.bpm,bars:PV.bars,key:PV.key,layers:[],steps:blank()};if(T.key==null&&PV.key!=null)T.key=PV.key;
+  const hum=PV.kind==='hum',k=T.layers.filter(L=>(L.kind==='hum')===hum).length+1;T.layers.push({id:Date.now(),name:(hum?'808 bass ':'Beat ')+k,kind:PV.kind||'drums',steps:PV.steps,on:true,vol:1});mixT();
+  PV=null;saveT();btns();draw();say(`Added as layer ${T.layers.length}.`,'Tap Record to layer another part on top. Your layers play while you record so it lines up.');showLayers()};
+$('undoBtn').onclick=()=>{if(!hist.length)return;T=JSON.parse(hist.pop());PV=null;saveT();stop();btns();draw();showLayers();say('Undone.')};
 $('newBtn').onclick=e=>{const b=e.currentTarget;if(!b.dataset.arm){b.dataset.arm=1;b.textContent='Tap again to clear';setTimeout(()=>{delete b.dataset.arm;b.textContent='Start over'},3000);return}
-  delete b.dataset.arm;b.textContent='Start over';pushH();T=null;PV=null;saveT();stop();btns();draw();say('Fresh start.','Tap Record and beatbox or hum anything.')};
+  delete b.dataset.arm;b.textContent='Start over';pushH();T=null;PV=null;saveT();stop();btns();draw();showLayers();say('Fresh start.','Tap Record and beatbox or hum anything.')};
 $('up').onchange=e=>{const f=e.target.files[0];if(f)useFile(f);e.target.value=''};
 let dl=null;(async()=>{try{dl=window.claude&&await window.claude.use('downloads')}catch(e){}})();
 const lame=()=>window.lamejs?Promise.resolve():new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/lamejs/1.2.1/lame.min.js';s.onload=res;s.onerror=rej;document.head.appendChild(s)});
@@ -345,8 +355,17 @@ function showSongs(){const box=$('songs');box.innerHTML='';for(const s of songs)
     row.dataset.id=s.id;row.append(pp,me,sv,del);box.append(row)}}
 player.onplay=player.onpause=player.onended=showSongs;
 player.ontimeupdate=()=>{const r=document.querySelector(`.songrow[data-id="${playingId}"] .bar i`);if(r&&player.duration)r.style.width=(player.currentTime/player.duration*100)+'%'};
+function showLayers(){const box=$('layers');box.innerHTML='';if(!T||!T.layers.length)return;const h=document.createElement('div');h.className='layers-h';h.textContent=`Layers (${T.layers.length})`;box.append(h);
+  T.layers.forEach(L=>{const row=document.createElement('div');row.className='layer'+(L.on?'':' off');const cnt=r=>L.steps[r].slice(0,T.bars*16).filter(Boolean).length;
+    const info=L.kind==='hum'?`${cnt('bass')} notes`:[['kick','kick'],['snare','snare'],['hat','hat']].map(([r,n])=>{const c=cnt(r)+(r==='hat'?cnt('ohat'):0);return c?`${c} ${n}${c>1?'s':''}`:''}).filter(Boolean).join(' · ');
+    row.innerHTML=`<span class="sw" style="background:${L.kind==='hum'?'#9be15d':'#ff4f1a'}"></span><div class="meta"><b></b><small>${info||'empty'}</small><input type="range" min="0" max="150" aria-label="Volume"></div>`;
+    row.querySelector('b').textContent=L.name;const vol=row.querySelector('input');vol.value=Math.round(L.vol*100);vol.oninput=()=>{L.vol=vol.value/100;saveT()};
+    const mu=document.createElement('button');mu.textContent='Mute';mu.setAttribute('aria-pressed',!L.on);mu.onclick=()=>{L.on=!L.on;mixT();saveT();draw();showLayers()};
+    const del=document.createElement('button');del.textContent='Delete';del.onclick=()=>{if(!del.dataset.arm){del.dataset.arm=1;del.textContent='Sure?';setTimeout(()=>{delete del.dataset.arm;del.textContent='Delete'},3000);return}
+      pushH();T.layers=T.layers.filter(x=>x!==L);if(!T.layers.length){T=null;stop()}else mixT();saveT();btns();draw();showLayers();say('Layer deleted.','Tap Undo to bring it back.')};
+    row.append(mu,del);box.append(row)})}
 function ready(){btns();draw();say(T?'Your track is ready. Tap Play, or Record to add another part.':'Tap Record and beatbox or hum anything.','Then Play to hear it as music, and Add to keep it.')}
-btns();draw();loadSamples();
+btns();draw();showLayers();loadSamples();
 }
 </script>
 </body></html>
