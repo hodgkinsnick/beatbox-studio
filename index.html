@@ -75,6 +75,7 @@ button:focus-visible,.btn:focus-within{outline:3px solid #ff4f1a;outline-offset:
     <button id="tapBtn">Tap</button><button id="clkBtn" aria-pressed="true">Click on</button>
   </div>
   <div class="lenrow"><span>Mic:</span><div class="chips" id="micChips" role="radiogroup" aria-label="Mic sensitivity"></div></div>
+  <div class="lenrow" id="hearRow"><span>Hear my layers while recording:</span><div class="chips" id="hearChips" role="radiogroup" aria-label="Hear layers while recording"></div></div>
   <div class="lenrow" id="lenRow"><span>First recording:</span><div class="chips" id="barChips"></div></div>
   <div class="main">
     <button id="recBtn"><span class="ico dot"></span><span>Record</span></button>
@@ -115,7 +116,7 @@ try{const j=JSON.parse(localStorage.getItem('bbs-track'));if(j&&j.steps&&j.bars)
 function mixT(){if(!T)return;T.steps=blank();for(const L of T.layers){if(!L.on)continue;for(const r of ROWS)for(let i=0;i<64;i++){const v=L.steps[r][i];if(v)T.steps[r][i]=r==='bass'?v:Math.max(T.steps[r][i],v)}}}
 const saveT=()=>{try{T?localStorage.setItem('bbs-track',JSON.stringify(T)):localStorage.removeItem('bbs-track')}catch(e){}};
 const meta=()=>T||PV;
-const M={bpm:90,on:true,bars:2,genre:'trap'};try{Object.assign(M,JSON.parse(localStorage.getItem('bbs-met'))||{})}catch(e){}if(T)M.bpm=T.bpm;
+const M={bpm:90,on:true,bars:2,genre:'trap',hear:false};try{Object.assign(M,JSON.parse(localStorage.getItem('bbs-met'))||{})}catch(e){}if(T)M.bpm=T.bpm;
 const saveM=()=>{try{localStorage.setItem('bbs-met',JSON.stringify(M))}catch(e){}};
 const N=()=>(meta()?meta().bars:M.bars)*16,sd=()=>15/(meta()?meta().bpm:M.bpm),kitName=()=>(T&&T.genre)||M.genre||'trap',kit=()=>KITS[kitName()];
 const swOff=i=>i%2?kit().swing/100*sd()*.34:0;
@@ -289,9 +290,9 @@ async function record(){if(cap){cap.finish();return}if(!SMP.kick)return;AC();msg
   cap={finish};btns();
   if(!T&&!M.on){say('Recording… beatbox or hum.','Tap Stop when you’re done (up to 30 seconds).');auto=setTimeout(()=>cap&&cap.finish(),30000);return}
   /* a track exists: count in one bar, then record exactly one loop while it plays */
-  const bar=sd()*16,beat=sd()*4,cIn=ac.currentTime+.25;loopT=cIn+bar;const nb=N()/16,endT=loopT+nb*bar+.2;for(let b=0;b<4;b++)click(cIn+b*beat,b===0);play(loopT);
+  const bar=sd()*16,beat=sd()*4,cIn=ac.currentTime+.25;loopT=cIn+bar;const nb=N()/16,endT=loopT+nb*bar+.2;for(let b=0;b<4;b++)click(cIn+b*beat,b===0);quiet=!M.hear;play(loopT);
   for(let b=0;b<4;b++)timers.push(setTimeout(()=>{say(String(4-b),'Get ready…');beatDot(b)},(cIn+b*beat-ac.currentTime)*1000));timers.push(setTimeout(()=>beatDot(-1),(loopT-ac.currentTime)*1000-30));
-  for(let b=0;b<nb;b++)timers.push(setTimeout(()=>say(`Recording… bar ${b+1} of ${nb}`,T?'Beatbox or hum along with your track.':'Beatbox or hum to the click.'),(loopT+b*bar-ac.currentTime)*1000));
+  for(let b=0;b<nb;b++)timers.push(setTimeout(()=>say(`Recording… bar ${b+1} of ${nb}`,T&&M.hear?'Beatbox or hum along with your track.':M.on?'Beatbox or hum to the click.':'Beatbox or hum now.'),(loopT+b*bar-ac.currentTime)*1000));
   auto=setTimeout(()=>cap&&cap.finish(),(endT-ac.currentTime)*1000)}
 async function useFile(f){if(!SMP.kick)return;AC();msg('');say('Listening…');
   try{const buf=await ac.decodeAudioData(await f.arrayBuffer());
@@ -337,7 +338,7 @@ function setBpm(v){M.bpm=Math.max(60,Math.min(180,Math.round(v)));if(T){T.bpm=M.
 function setGenre(g){if(T){T.genre=g;saveT()}M.genre=g;saveM();if(playing){stop();play()}showMet();draw()}
 function setMic(v){S.mic=v;S.sens=MIC[v].sens;try{localStorage.setItem('bbs-mic',v)}catch(e){}
   if(lastTake&&PV&&!cap){const tr=translate(lastTake.buf);if(tr)show(tr,lastTake.mk(tr));else{PV=null;stop();btns();draw();say('Nothing loud enough at this setting.','Try Normal or Loose.')}}}
-function showMet(){chips($('micChips'),[['strict','Strict'],['normal','Normal'],['loose','Loose']],()=>S.mic,setMic);chips($('genreChips'),GENRES.map(g=>[g,KITS[g].name]),kitName,setGenre);$('humNote').textContent=`Beatbox becomes ${KITS[kitName()].name.toLowerCase()} drums. Hums become ${KITS[kitName()].hum}.`;$('bpmV').textContent=M.bpm;$('clkBtn').setAttribute('aria-pressed',M.on);$('clkBtn').textContent=M.on?'Click on':'Click off';
+function showMet(){$('hearRow').hidden=!T;if(T)chips($('hearChips'),[[false,'Off'],[true,'On']],()=>M.hear,v=>{M.hear=v;saveM()});chips($('micChips'),[['strict','Strict'],['normal','Normal'],['loose','Loose']],()=>S.mic,setMic);chips($('genreChips'),GENRES.map(g=>[g,KITS[g].name]),kitName,setGenre);$('humNote').textContent=`Beatbox becomes ${KITS[kitName()].name.toLowerCase()} drums. Hums become ${KITS[kitName()].hum}.`;$('bpmV').textContent=M.bpm;$('clkBtn').setAttribute('aria-pressed',M.on);$('clkBtn').textContent=M.on?'Click on':'Click off';
   $('lenRow').hidden=!!T;if(!T)chips($('barChips'),[[1,'1 bar'],[2,'2 bars'],[4,'4 bars']].concat(M.on?[]:[]),()=>M.bars,v=>{M.bars=v;saveM()});
   $('lenRow').querySelector('span').textContent=M.on?'First recording:':'Click is off: record freely and the app finds your speed.';$('barChips').hidden=!M.on}
 function hold(btn,d){let t1=0,t2=0;const go=()=>setBpm(M.bpm+d),end=()=>{clearTimeout(t1);clearInterval(t2)};
@@ -348,7 +349,7 @@ let taps=[];$('tapBtn').onclick=()=>{const now=performance.now();taps=taps.filte
 /* hear the click while setting the tempo */
 let metOn=false,metTimer=0;function metPreview(){AC();if(metOn||playing||cap)return;metOn=true;let t=ac.currentTime+.05,k=0;const run=()=>{while(t<ac.currentTime+.15){click(t,k%4===0);t+=60/M.bpm;k++}};run();metTimer=setInterval(run,40);setTimeout(()=>{clearInterval(metTimer);metOn=false},2600)}
 ['bpmDn','bpmUp','tapBtn'].forEach(id=>$(id).addEventListener('click',()=>{if(M.on)metPreview()}));
-function ready(){btns();draw();say(T?'Your track is ready. Tap Play, or Record to add another part.':'Tap Record and beatbox or hum anything.','Then Play to hear it as music, and Add to keep it.')}
+function ready(){btns();draw();say(T?`Your saved track is loaded (${T.layers.length} layer${T.layers.length>1?'s':''}). Tap Start over for a blank one.`:'Tap Record and beatbox or hum anything.',T?'Or tap Record to add another layer on top.':'Then Play to hear it as music, and Add to keep it.')}
 btns();draw();showLayers();showMet();loadSamples();
 }
 </script>
