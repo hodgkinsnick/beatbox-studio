@@ -95,6 +95,9 @@ button:focus-visible,.btn:focus-within{outline:3px solid #ff4f1a;outline-offset:
 </div>
 
 <script>
+/* if anything breaks, show it on screen so it can be reported */
+addEventListener('error',e=>{const m=document.getElementById('msg');if(m){m.hidden=false;m.textContent='Something went wrong: '+(e.message||e.error)+' (line '+e.lineno+'). Please send a screenshot.'}});
+addEventListener('unhandledrejection',e=>{const m=document.getElementById('msg');if(m){m.hidden=false;m.textContent='Something went wrong: '+(e.reason&&e.reason.message||e.reason)+'. Please send a screenshot.'}});
 {
 const $=id=>document.getElementById(id);
 const KEYS=['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'],MINOR=[0,2,3,5,7,8,10];
@@ -211,7 +214,7 @@ function prep(buf){const x=mono(buf),sr=buf.sampleRate,N=1024,Hp=256,F=Math.max(
   const mx=Math.max(...flux,1e-9),mr=Math.max(...rms,1e-9);for(let f=F-1;f>=0;f--)flux[f]=flux[f]/mx+Math.max(0,rms[f]-(f>1?rms[f-2]:0))/mr; /* tone change + loudness jump, so deep kicks count */
   {const m2=Math.max(...flux,1e-9);for(let f=0;f<F;f++)flux[f]/=m2}A={x,sr,flux,rms,Hp,N,maxR:Math.max(...rms,1e-9)}}
 function findHits(){const {x,sr,flux,rms,Hp,maxR}=A,out=[],P=MIC[S.mic],mult=1.9-P.sens/100,delta=.09-P.sens/1600;let last=-1;
-  const nf=[...rms].sort((a,b)=>a-b)[Math.floor(rms.length*.2)]||0,gate=Math.max(maxR*.06,nf*P.floor);  /* room noise level */
+  const nf=[...rms].sort((a,b)=>a-b)[Math.floor(rms.length*.1)]||0,gate=Math.min(maxR*.2,Math.max(maxR*.05,nf*P.floor));  /* room noise level */
   for(let f=3;f<flux.length-3;f++){let mean=0,c=0;for(let j=Math.max(0,f-10);j<Math.min(flux.length,f+10);j++){mean+=flux[j];c++}mean/=c;
     if(flux[f]<mean*mult+delta||Math.max(rms[Math.min(f+1,rms.length-1)],rms[Math.min(f+2,rms.length-1)],rms[Math.min(f+3,rms.length-1)])<gate)continue;let pk=true;for(let j=f-3;j<=f+3;j++)if(flux[j]>flux[f])pk=false;if(!pk)continue;
     let s=f*Hp+512,a=Math.max(0,s-Math.floor(.03*sr)),b=Math.min(x.length,s+Math.floor(.03*sr)),p=0;for(let i=a;i<b;i++)p=Math.max(p,Math.abs(x[i]));
@@ -252,9 +255,13 @@ function detectKey(notes){const w=new Array(12).fill(0);for(const n of notes)w[(
   for(let r=0;r<12;r++){let s=w[r]*.5;for(const d of MINOR)s+=w[(r+d)%12];if(s>bs){bs=s;best=r}}return best}
 function snap(r,key){let best=Math.round(r),bd=99;for(let m=Math.floor(r)-6;m<=Math.ceil(r)+6;m++)if(MINOR.includes(((m-key)%12+12)%12)&&Math.abs(m-r)<bd){bd=Math.abs(m-r);best=m}while(best>43)best-=12;while(best<26)best+=12;return best}
 /* decide what the take was: mostly humming -> 808 bassline, otherwise drums */
-function translate(buf){prep(buf);const notes=findNotes(),voiced=notes.reduce((a,n)=>a+n.dur,0),hits=findHits();
+function translate0(buf,ready){if(!ready)prep(buf);const notes=findNotes(),voiced=notes.reduce((a,n)=>a+n.dur,0),hits=findHits();
   const span=Math.max(.5,(hits.length?hits[hits.length-1].t-hits[0].t:0),(notes.length?notes[notes.length-1].t+notes[notes.length-1].dur-notes[0].t:0));
   if(notes.length>=2&&voiced>span*.35)return {kind:'hum',notes};if(hits.length)return {kind:'drums',hits};if(notes.length)return {kind:'hum',notes};return null}
+function translate(buf){const keep=S.mic;let tr=translate0(buf);
+  if(S.mic!=='loose'){const was=tr&&tr.kind==='drums'?tr.hits.length:0;S.mic='loose';const lo=translate0(buf,1);S.mic=keep;
+    if(!tr)tr=lo;else if(lo&&lo.kind==='drums'&&tr.kind==='drums'&&was<lo.hits.length*.4){S.mic=keep==='strict'?'normal':'loose';tr=translate0(buf,1);S.mic=keep}}
+  return tr}
 function build(tr,rel,m){const pv={bpm:m.bpm,bars:m.bars,key:m.key,kind:tr.kind,steps:blank()},n=m.bars*16,c={kick:0,snare:0,hat:0,bass:0};
   const prev=PV;PV=pv;const steps=toSteps(rel),g=sd();PV=prev;
   if(tr.kind==='drums'){const offs=rel.map((t,j)=>t-steps[j]*g),sh=med(offs),P=MIC[S.mic];  /* how far each hit is from the beat grid */
@@ -307,7 +314,7 @@ $('playBtn').onclick=()=>{if(!meta())return;playing?stop():play()};
 $('addBtn').onclick=()=>{if(!PV)return;pushH();
   if(!T)T={bpm:PV.bpm,bars:PV.bars,key:PV.key,genre:M.genre,layers:[],steps:blank()};if(T.key==null&&PV.key!=null)T.key=PV.key;
   const hum=PV.kind==='hum',k=T.layers.filter(L=>(L.kind==='hum')===hum).length+1;T.layers.push({id:Date.now(),name:(hum?'808 bass ':'Beat ')+k,kind:PV.kind||'drums',steps:PV.steps,on:true,vol:1});mixT();
-  lastTake=null;PV=null;saveT();btns();draw();showMet();say(`Added as layer ${T.layers.length}.`,'Tap Record to layer another part on top. Your layers play while you record so it lines up.');showLayers()};
+  lastTake=null;PV=null;saveT();btns();draw();showMet();say(`Added as layer ${T.layers.length}.`,'Tap Record to layer another part on top. It records to the same beat so it lines up.');showLayers()};
 $('undoBtn').onclick=()=>{if(!hist.length)return;T=JSON.parse(hist.pop());PV=null;if(T)M.bpm=T.bpm;saveT();stop();btns();draw();showLayers();showMet();say('Undone.')};
 $('newBtn').onclick=e=>{const b=e.currentTarget;if(!b.dataset.arm){b.dataset.arm=1;b.textContent='Tap again to clear';setTimeout(()=>{delete b.dataset.arm;b.textContent='Start over'},3000);return}
   delete b.dataset.arm;b.textContent='Start over';pushH();T=null;PV=null;saveT();stop();btns();draw();showLayers();showMet();say('Fresh start.','Tap Record and beatbox or hum anything.')};
