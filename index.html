@@ -24,6 +24,7 @@ button:focus-visible,.btn:focus-within{outline:3px solid #ff4f1a;outline-offset:
 .btn input{position:absolute;width:1px;height:1px;opacity:0}
 .dev{background:var(--panel);border:1px solid var(--line);border-radius:24px;padding:14px;box-shadow:0 18px 40px -24px #0007}
 .fig{position:relative;height:clamp(230px,44vw,300px);background:var(--scr);border-radius:16px;overflow:hidden}
+.strow{display:flex;align-items:flex-start;gap:10px}.strow .st{flex:1}#undo2{flex:none;margin-top:12px;min-height:48px;padding:0 18px;border:0;border-radius:999px;background:var(--ink);color:var(--bg);font-weight:800;font-size:16px}
 .fig canvas{position:absolute;inset:0;width:100%;height:100%;cursor:pointer;touch-action:pan-y}
 .st{margin:14px 4px 0;font-size:18px;font-weight:600;min-height:54px;text-wrap:balance}
 .st small{display:block;font-size:14px;font-weight:400;color:var(--mute)}
@@ -66,7 +67,7 @@ button:focus-visible,.btn:focus-within{outline:3px solid #ff4f1a;outline-offset:
 <p class="sub">Beatbox or hum into your phone. It turns your sounds into a hip-hop track.</p>
 <div class="dev">
   <div class="fig"><canvas id="cv" aria-label="Your track"></canvas></div>
-  <p class="st" id="st" aria-live="polite">Loading sounds…</p>
+  <div class="strow"><p class="st" id="st" aria-live="polite">Loading sounds…</p><button id="undo2" hidden>↶ Undo</button></div>
   <div class="genre"><span>Sound:</span><div class="chips" id="genreChips" role="radiogroup" aria-label="Sound"></div></div>
   <p class="humnote" id="humNote"></p>
   <div class="met" id="met">
@@ -187,7 +188,7 @@ function stop(){if(!playing)return;playing=false;clearInterval(timer);const o=G;
 function tick(){if(!playing)return;const now=ac.currentTime;while(qd.length>1&&qd[1][1]<=now)qd.shift();const c=qd.length&&qd[0][1]<=now?qd[0][0]:-1;if(c!==cur){cur=c;draw();beatDot(c<0?-1:Math.floor(c/4)%4)}requestAnimationFrame(tick)}
 function btns(){$('recBtn').innerHTML=cap?'<span class="ico sq"></span><span>Stop</span>':'<span class="ico dot"></span><span>Record</span>';$('recBtn').classList.toggle('on',!!cap);
   $('playBtn').innerHTML=playing&&!cap?'<span class="ico sq"></span><span>Stop</span>':'<span class="ico tri"></span><span>Play</span>';$('playBtn').disabled=!!cap||!meta();
-  $('addBtn').disabled=!PV||!!cap;$('undoBtn').disabled=!hist.length||!!cap;$('mp3Btn').disabled=!T||!!cap}
+  $('addBtn').disabled=!PV||!!cap;$('undoBtn').disabled=!hist.length||!!cap;$('undo2').hidden=!hist.length||!!cap;$('mp3Btn').disabled=!T||!!cap}
 
 /* ---------- screen ---------- */
 const cv=$('cv');
@@ -213,14 +214,14 @@ cv.addEventListener('pointerdown',e=>{if(cap||!meta())return;const g=geo(e),j=Ma
   const has=(st,i)=>st&&ln.rows.some(r=>st[r]&&st[r][i]);const cand=[Math.floor(raw),Math.round(raw)-1,Math.round(raw)].filter(i=>i>=0&&i<g.n);
   let st=null,i=cand.find(i=>has(PV&&PV.steps,i));if(i!=null)st=PV.steps;
   else{const Ls=T?T.layers.filter(x=>x.on):[];for(const c of cand){for(let k=Ls.length-1;k>=0;k--)if(has(Ls[k].steps,c)){st=Ls[k].steps;i=c;break}if(st)break}}
-  if(!st)return;cv.setPointerCapture(e.pointerId);drag={st,ln,i,from:i,x0:g.X,moved:false,saved:st!==(PV&&PV.steps)?JSON.stringify(T):null};e.preventDefault()});
+  if(!st)return;cv.setPointerCapture(e.pointerId);drag={st,ln,i,from:i,x0:g.X,moved:false,saved:snapState()};e.preventDefault()});
 cv.addEventListener('pointermove',e=>{if(!drag)return;const g=geo(e);if(Math.abs(g.X-drag.x0)>6)drag.moved=true;if(!drag.moved)return;
   const to=Math.max(0,Math.min(g.n-1,Math.round((g.X-g.L)/g.cw-.5)));if(to===drag.i)return;
   for(const r of drag.ln.rows){const a=drag.st[r];if(!a)continue;const v=a[drag.i];if(v){a[drag.i]=0;a[to]=r==='bass'?v:Math.max(a[to],v)}}drag.i=to;if(T)mixT();draw()});
 const endDrag=e=>{if(!drag)return;const d=drag;drag=null;
-  if(!d.moved){if(d.saved){hist.push(d.saved);if(hist.length>30)hist.shift()}for(const r of d.ln.rows)if(d.st[r])d.st[r][d.i]=0;if(T)mixT();if(d.saved){saveT();showLayers()}btns();draw();
+  if(!d.moved){hist.push(d.saved);if(hist.length>30)hist.shift();for(const r of d.ln.rows)if(d.st[r])d.st[r][d.i]=0;if(T)mixT();if(d.saved){saveT();showLayers()}btns();draw();
     say(`Deleted ${d.ln.bass?'a note':'a '+LN_NAME[d.ln.n]}.`,'Tap Undo to bring it back. Drag a sound to move it.');return}
-  if(d.saved&&d.i!==d.from){hist.push(d.saved);if(hist.length>30)hist.shift();saveT();showLayers()}btns();draw();if(d.i!==d.from)say('Moved.','Tap Undo to put it back.')};
+  if(d.i!==d.from){hist.push(d.saved);if(hist.length>30)hist.shift();saveT();showLayers()}btns();draw();if(d.i!==d.from)say('Moved.','Tap Undo to put it back.')};
 cv.addEventListener('pointerup',endDrag);cv.addEventListener('pointercancel',endDrag);
 
 /* ---------- analysis ---------- */
@@ -243,10 +244,18 @@ function findHits(){const {x,sr,flux,rms,Hp,maxR}=A,out=[],P=MIC[S.mic],mult=1.9
     let on=a;for(let i=a;i<b;i++)if(Math.abs(x[i])>p*.3){on=i;break}on=Math.max(0,on-Math.floor(.002*sr));
     if(last>=0&&on-last<P.gap*sr)continue;last=on;out.push(on)}
   let peaks=out.map(on=>{let p=0;for(let i=on;i<Math.min(x.length,on+.05*sr);i++)p=Math.max(p,Math.abs(x[i]));return p}),mp=Math.max(...peaks,1e-9);
+  /* loudness with the bass taken out, so boomy kicks (phone held close) don't make snares and hats look too quiet */
+  const a=Math.exp(-2*Math.PI*300/sr),hpk=out.map(on=>{let lp=0,p=0;for(let i=Math.max(0,on-256);i<Math.min(x.length,on+.05*sr);i++){lp=a*lp+(1-a)*x[i];if(i>=on)p=Math.max(p,Math.abs(x[i]-lp))}return p}),mh=Math.max(...hpk,1e-9);
   /* drop soft extras: they must be a fair share of your loudest hit (hats are naturally softer, so they get more room) */
-  return out.map((on,i)=>({t:on/sr,type:classify(on,i+1<out.length?(out[i+1]-on)/sr:9,nf*1.5),vel:.35+.65*peaks[i]/mp,pk:peaks[i]/mp})).filter(h=>h.pk>=P.lvl*(h.type==='hat'||h.type==='ohat'?.4:1)).filter((h,_,all)=>{const same=all.filter(o=>o.type===h.type).map(o=>o.pk).sort((a,b)=>a-b),md=same[same.length>>1];return h.pk>=md*P.rel})}
+  return relabel(out.map((on,i)=>({t:on/sr,type:classify(on,i+1<out.length?(out[i+1]-on)/sr:9,nf*1.5),cen:classify.cen,vel:.35+.65*peaks[i]/mp,pk:Math.max(peaks[i]/mp,hpk[i]/mh)}))).filter(h=>h.pk>=P.lvl*(h.type==='hat'||h.type==='ohat'?.4:1)).filter((h,_,all)=>{const same=all.filter(o=>o.type===h.type).map(o=>o.pk).sort((a,b)=>a-b),md=same[same.length>>1];return h.pk>=md*P.rel})}
+/* backup: if nearly everything came out as one drum but the sounds clearly differ,
+   sort them by brightness instead: deepest = kick, middle = snare, brightest = hat */
+function relabel(h){if(h.length<4)return h;const grp=t=>t==='kick'||t==='tom'?0:t==='hat'||t==='ohat'||t==='crash'?2:1,cnt=[0,0,0];h.forEach(x=>cnt[grp(x.type)]++);
+  const lc=h.map(x=>Math.log2(x.cen)),lo=Math.min(...lc),hi=Math.max(...lc);if(Math.max(...cnt)<h.length*.8||hi-lo<.9)return h;
+  let c=[lo,(lo+hi)/2,hi];for(let it=0;it<20;it++){const sum=[0,0,0],n=[0,0,0];lc.forEach(v=>{const k=[0,1,2].reduce((a,b)=>Math.abs(v-c[b])<Math.abs(v-c[a])?b:a,0);sum[k]+=v;n[k]++});c=c.map((v,k)=>n[k]?sum[k]/n[k]:v)}
+  const names=['kick','snare','hat'];return h.map((x,j)=>({...x,type:names[[0,1,2].reduce((a,b)=>Math.abs(lc[j]-c[b])<Math.abs(lc[j]-c[a])?b:a,0)]}))}
 function classify(on,gap=9,nf=0){const {x,sr}=A,m=spec(x,on,2048,W2),pre=spec(x,Math.max(0,on-2048),2048,W2),bw=sr/2048;let tot=0,lo=0,hi=0,cen=0;
-  for(let k=1;k<1024;k++){const e=Math.max(0,m[k]*m[k]-1.5*pre[k]*pre[k]),f=k*bw;tot+=e;cen+=f*e;if(f<180)lo+=e;if(f>5000)hi+=e}cen/=tot||1;
+  for(let k=1;k<1024;k++){const e=Math.max(0,m[k]*m[k]-1.5*pre[k]*pre[k]),f=k*bw;tot+=e;cen+=f*e;if(f<180)lo+=e;if(f>5000)hi+=e}cen/=tot||1;classify.cen=cen||1;
   const r=(a,b)=>{b=Math.min(b,gap-.008);if(b<=a)return 0;let e=0,n=0;for(let i=on+Math.floor(a*sr);i<Math.min(x.length,on+b*sr);i++){e+=x[i]**2;n++}return Math.max(0,Math.sqrt(e/(n||1))-nf)},e0=r(0,.03)||1;  /* only listen until the next sound starts */
   if(lo/tot>.35||cen<650)return gap>.18&&r(.12,.22)/e0>.45?'tom':'kick';          /* "b" is short; a ringing "doom" is a tom */
   if(cen>6500||hi/tot>.62)return gap>.32&&r(.25,.45)/e0>.22?'crash':r(.12,.2)/e0>.3?'ohat':'hat';  /* "ts" short, "tss" longer, "pssshh" longest */
@@ -335,14 +344,16 @@ async function useFile(f){if(!SMP.kick)return;AC();msg('');say('Listening…');
   catch(e){say('That file couldn’t be read.','Try a voice memo (m4a, mp3, wav, webm).')}}
 
 /* ---------- buttons ---------- */
-const pushH=()=>{hist.push(JSON.stringify(T));if(hist.length>30)hist.shift()};
+const snapState=()=>JSON.stringify({T,PV});
+const pushH=()=>{hist.push(snapState());if(hist.length>30)hist.shift()};
 $('recBtn').onclick=record;
 $('playBtn').onclick=()=>{if(!meta())return;playing?stop():play()};
 $('addBtn').onclick=()=>{if(!PV)return;pushH();
   if(!T)T={bpm:PV.bpm,bars:PV.bars,key:PV.key,genre:M.genre,layers:[],steps:blank()};if(T.key==null&&PV.key!=null)T.key=PV.key;
   const hum=PV.kind==='hum',k=T.layers.filter(L=>(L.kind==='hum')===hum).length+1;T.layers.push({id:Date.now(),name:(hum?'808 bass ':'Beat ')+k,kind:PV.kind||'drums',steps:PV.steps,on:true,vol:1});mixT();
   lastTake=null;PV=null;saveT();btns();draw();showMet();say(`Added as layer ${T.layers.length}.`,'Tap Record to layer another part on top. It records to the same beat so it lines up.');showLayers()};
-$('undoBtn').onclick=()=>{if(!hist.length)return;T=JSON.parse(hist.pop());fixT();PV=null;if(T)M.bpm=T.bpm;saveT();stop();btns();draw();showLayers();showMet();say('Undone.')};
+function undo(){if(!hist.length||cap)return;const h=JSON.parse(hist.pop());T=h.T;PV=h.PV;fixT();fixSteps(PV);if(T)M.bpm=T.bpm;else if(PV)M.bpm=PV.bpm;if(T)mixT();saveT();btns();draw();showLayers();showMet();say('Undone.',hist.length?`You can undo ${hist.length} more.`:'')}
+$('undoBtn').onclick=undo;window.__bbsState=()=>({T,PV,undo:hist.length});  /* read-only, for testing */$('undo2').onclick=undo;
 $('newBtn').onclick=e=>{const b=e.currentTarget;if(!b.dataset.arm){b.dataset.arm=1;b.textContent='Tap again to clear';setTimeout(()=>{delete b.dataset.arm;b.textContent='Start over'},3000);return}
   delete b.dataset.arm;b.textContent='Start over';pushH();T=null;PV=null;saveT();stop();btns();draw();showLayers();showMet();say('Fresh start.','Tap Record and beatbox or hum anything.')};
 $('up').onchange=e=>{const f=e.target.files[0];if(f)useFile(f);e.target.value=''};
@@ -379,7 +390,7 @@ function setBpm(v){M.bpm=Math.max(60,Math.min(180,Math.round(v)));if(T){T.bpm=M.
 function setGenre(g){if(T){T.genre=g;saveT()}M.genre=g;saveM();if(playing){stop();play()}showMet();draw()}
 function setMic(v){S.mic=v;S.sens=MIC[v].sens;try{localStorage.setItem('bbs-mic',v)}catch(e){}
   if(lastTake&&PV&&!cap){const tr=translate(lastTake.buf);if(tr)show(tr,lastTake.mk(tr));else{PV=null;stop();btns();draw();say('Nothing loud enough at this setting.','Try Normal or Loose.')}}}
-function showMet(){$('hearRow').hidden=!T;if(T)chips($('hearChips'),[[false,'Off'],[true,'On']],()=>M.hear,v=>{M.hear=v;saveM()});chips($('micChips'),[['strict','Strict'],['normal','Normal'],['loose','Loose']],()=>S.mic,setMic);chips($('genreChips'),GENRES.map(g=>[g,KITS[g].name]),kitName,setGenre);$('humNote').textContent=`Beatbox becomes ${KITS[kitName()].name.toLowerCase()} drums. Hums become ${KITS[kitName()].hum}.`;$('bpmV').textContent=M.bpm;$('clkBtn').setAttribute('aria-pressed',M.on);$('clkBtn').textContent=M.on?'Click on':'Click off';
+function showMet(){$('hearRow').hidden=!T;if(T)chips($('hearChips'),[[false,'Off'],[true,'On']],()=>M.hear,v=>{M.hear=v;saveM()});chips($('micChips'),[['strict','Strict'],['normal','Normal'],['loose','Loose']],()=>S.mic,setMic);chips($('genreChips'),GENRES.map(g=>[g,KITS[g].name]),kitName,setGenre);$('humNote').textContent=`Beatbox becomes ${KITS[kitName()].name} drums. Hums become ${KITS[kitName()].hum}.`;$('bpmV').textContent=M.bpm;$('clkBtn').setAttribute('aria-pressed',M.on);$('clkBtn').textContent=M.on?'Click on':'Click off';
   $('lenRow').hidden=!!T;if(!T)chips($('barChips'),[[1,'1 bar'],[2,'2 bars'],[4,'4 bars']].concat(M.on?[]:[]),()=>M.bars,v=>{M.bars=v;saveM()});
   $('lenRow').querySelector('span').textContent=M.on?'First recording:':'Click is off: record freely and the app finds your speed.';$('barChips').hidden=!M.on}
 function hold(btn,d){let t1=0,t2=0;const go=()=>setBpm(M.bpm+d),end=()=>{clearTimeout(t1);clearInterval(t2)};
