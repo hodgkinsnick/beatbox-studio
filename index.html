@@ -152,7 +152,10 @@ const KITS={
   boombap:{name:'Boom bap',hum:'bass guitar',lane:'Bass',lp:11000,swing:30,shift:12,rows:{kick:[['kick2',.94,.42,1.15]],snare:[['snare2',.9,0,1.1],['clap',.95,0,.45]],hat:[['hat',.88,0,.75]],ohat:[['ohat',.9,0,.75]],bass:[['@bass',1,0,1.3]],rim:[['rim',.95,0,.8]],tom:[['tom',.95,0,1]],crash:[['crash',.92,0,.55]],bline:[['@bass',1,0,1.3,12]],chord:[['@piano',1,0,.5,0]]},drive:.3,key:2,sev:1},
   rnb:{name:'R&B',hum:'electric piano',lane:'Keys',lp:16000,swing:18,shift:24,rows:{kick:[['kick',1,0,.95]],snare:[['gm_stick',1,0,1],['clap',1.08,0,.35]],hat:[['hat',1.05,0,.55]],ohat:[['ohat',1,0,.55]],bass:[['@ep',1,0,1]],rim:[['gm_stick',1,0,1]],tom:[['tom',1.05,0,.9]],crash:[['crash',1,0,.5]],bline:[['@bass',1,0,1.3,12]],chord:[['@ep',1,0,.55,0]]},drive:.3,key:3,sev:1},
   lofi:{name:'Lo-fi',hum:'piano',lane:'Piano',lp:5200,swing:38,shift:24,rows:{kick:[['gm_kick',1,0,1.2]],snare:[['gm_snare',1,0,.95]],hat:[['gm_hat',1,0,.6]],ohat:[['gm_ohat',1,0,.45]],bass:[['@piano',1,0,1.4]],rim:[['gm_stick',1,0,.9]],tom:[['gm_tom',1,0,1]],crash:[['gm_crash',1,0,.5]],bline:[['@bass',1,0,1.3,12]],chord:[['@piano',1,0,.5,0]]},drive:.3,key:4,sev:1}};
-const GENRES=['trap','boombap','rnb','lofi'];
+KITS.crunk={name:'Crunk',hum:'808 bass',lane:'808',lp:20000,swing:0,shift:0,punch:.5,rows:{kick:[['x_kick',1,0,1.15],['kick',1,.07,.55]],snare:[['x_snare',1,0,.75],['x_clap',1,0,.95]],hat:[['x_hat',1,0,.8]],ohat:[['x_ohat',1,0,.7]],
+  bass:[['bass',1,0,1.15]],rim:[['x_cowbell',1,0,.55]],tom:[['x_tom',1,0,1]],crash:[['crash',1,0,.6]],bline:[['bass',1,0,1.15]],chord:[['@brass',1,0,.45,0]]},drive:.7,key:7,sev:0};
+KITS.trap.punch=.35;KITS.boombap.punch=.4;KITS.rnb.punch=.18;KITS.lofi.punch=.22;
+const GENRES=['trap','crunk','boombap','rnb','lofi'];
 
 /* ---------- state ---------- */
 const blank=()=>Object.fromEntries(ROWS.map(r=>[r,new Array(128).fill(0)]));
@@ -183,7 +186,8 @@ function shaper(c,a){const w=c.createWaveShaper();w.curve=curve(a);w.oversample=
 function ir(c){const n=Math.floor(c.sampleRate*1.5),b=c.createBuffer(2,n,c.sampleRate),r=c.sampleRate*.008;for(let ch=0;ch<2;ch++){const d=b.getChannelData(ch);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.exp(-6*i/n)*Math.min(1,i/r)}return b}
 function graph(c){const k=kit(),G={c,ch:{}},sum=c.createGain(),lp=filt(c,'lowpass',k.lp),pu=shaper(c,.12),comp=c.createDynamicsCompressor(),lim=c.createDynamicsCompressor(),out=c.createGain();
   comp.threshold.value=-14;comp.ratio.value=3;comp.attack.value=.006;comp.release.value=.15;lim.threshold.value=-3;lim.knee.value=0;lim.ratio.value=20;lim.attack.value=.001;lim.release.value=.06;out.gain.value=.8;
-  chain(sum,lp,pu,comp,lim,out,c.destination);G.drum=c.createGain();G.drum.gain.value=.8;G.drum.connect(sum);
+  chain(sum,lp,pu,comp,lim,out,c.destination);G.drum=c.createGain();G.drum.gain.value=.8;{const pc=k.punch??.3,dc=c.createDynamicsCompressor();dc.threshold.value=-20;dc.knee.value=6;dc.ratio.value=4;dc.attack.value=.012;dc.release.value=.14;const mk=c.createGain();mk.gain.value=1+pc*.6;chain(G.drum,dc,mk,sum);
+    const par=c.createGain();par.gain.value=pc*.7;chain(G.drum,shaper(c,.9),filt(c,'highpass',90),filt(c,'lowpass',7000),par,sum)}
   G.keys=c.createGain();G.keys.gain.value=.5;G.keys.connect(sum);
   G.bass=c.createGain();G.bass.gain.value=.24;chain(G.bass,shaper(c,k.drive),filt(c,'lowpass',3000),sum);
   G.bass2=c.createGain();G.bass2.gain.value=.55;chain(G.bass2,shaper(c,.25),filt(c,'lowpass',2500),sum);
@@ -260,7 +264,7 @@ const GMKIT={gm_kick:'C2',gm_snare:'D2',gm_stick:'Db2',gm_clap:'Eb2',gm_hat:'Gb2
 async function fetchBuf(u){const r=await fetch(u);if(!r.ok)throw 0;const dc=new OfflineAudioContext(1,1,44100),b=await dc.decodeAudioData(await r.arrayBuffer());
   let pk=0;for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i++)pk=Math.max(pk,Math.abs(d[i]))}  /* level-match every sample */
   const k=pk>0?.9/pk:1;for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i++)d[i]*=k}return b}
-async function loadInst(){const jobs=Object.entries(GMKIT).map(([k,n])=>()=>fetchBuf(`inst/kit/${n}.mp3`).then(b=>{SMP[k]=b}));
+async function loadInst(){const jobs=Object.entries(GMKIT).map(([k,n])=>()=>fetchBuf(`inst/kit/${n}.mp3`).then(b=>{SMP[k]=b})).concat(['kick','snare','clap','hat','ohat','cowbell','tom'].map(n=>()=>fetchBuf(`inst/808/${n}.wav`).then(b=>{SMP['x_'+n]=b})));
   for(let i=0;i<jobs.length;i+=6)await Promise.all(jobs.slice(i,i+6).map(j=>j().catch(()=>{})));
   const want=new Set([KITS[kitName()].rows.bass[0][0].slice(1),'ep','piano','bass']);if(T)for(const L of T.layers)if(L.inst)want.add(L.inst);for(const id of want)await loadInstrument(id)}
 
@@ -418,8 +422,8 @@ function nextTake(tr,toRel){const ev=tr.kind==='drums'?tr.hits.map(h=>h.t):tr.no
 
 /* ---------- the band: a session drummer, a bass player and a keys player who follow your recording ---------- */
 const PROGS_MAJ=[[3,7,1,6],[3,6,7,3],[1,6,3,7],[3,1,6,7]];
-const PROGS={trap:[[1,6,3,7],[1,1,6,5],[1,4,6,7],[6,7,1,1]],boombap:[[1,4,1,5],[1,6,4,5],[4,1,7,1],[1,7,6,7]],rnb:[[4,7,3,6],[1,4,7,3],[6,5,4,1],[4,5,3,6]],lofi:[[4,7,3,6],[1,6,4,5],[6,7,3,3],[4,5,1,1]]};
-const KICKS={trap:[0,7,10],boombap:[0,7,10],rnb:[0,10],lofi:[0,7,9]};
+const PROGS={crunk:[[1,1,6,5],[1,4,1,5],[1,6,7,1],[1,2,1,7]],trap:[[1,6,3,7],[1,1,6,5],[1,4,6,7],[6,7,1,1]],boombap:[[1,4,1,5],[1,6,4,5],[4,1,7,1],[1,7,6,7]],rnb:[[4,7,3,6],[1,4,7,3],[6,5,4,1],[4,5,3,6]],lofi:[[4,7,3,6],[1,6,4,5],[6,7,3,3],[4,5,1,1]]};
+const KICKS={crunk:[0,3,6,10],trap:[0,7,10],boombap:[0,7,10],rnb:[0,10],lofi:[0,7,9]};
 function makeBand(){if(!T||cap)return;pushH();const n=T.bars*16,gn=kitName(),v=T.band=(T.band||0)+1,key=T.key!=null?T.key:(T.key=KITS[gn].key);
   const mine=T.layers.filter(L=>L.on&&L.kind!=='band'),get=rows=>{const a=new Array(n).fill(0);for(const L of mine)for(const r of rows)for(let i=0;i<n;i++)a[i]=Math.max(a[i],L.steps[r][i]&&!PITCHED.includes(r)?L.steps[r][i]:0);return a},cnt=a=>a.filter(Boolean).length;
   const kick=get(['kick']),snare=get(['snare','rim']),hats=get(['hat','ohat']),D=blank(),Bs=blank(),C=blank(),half=gn==='trap'&&T.bpm>=110;
@@ -429,6 +433,7 @@ function makeBand(){if(!T||cap)return;pushH();const n=T.bars*16,gn=kitName(),v=T
   if(cnt(hats)<3)for(let i=0;i<n;i++){const bar=i%16;
     if(gn==='trap'){if(i%2===0||(v%2&&bar>=12&&i>=n-16))D.hat[i]=i%4===0?.9:.6;if(v%3===2&&bar===14)D.ohat[i]=.7}
     else if(i%2===0)D.hat[i]=(i%4===0?.75:.5)*(gn==='lofi'?.8:1);if(gn!=='trap'&&bar===14&&v%2)D.ohat[i]=.6}
+  if(gn==='crunk'&&v%2)for(const k of [13,14,15])D.snare[n-16+k]=.5+.12*(k-12);
   if(v%2===0)D.crash[0]=.8;
   /* chords: one per bar on long loops, two per bar on short ones */
   const PS=T.maj?PROGS_MAJ:PROGS[gn],prog=PS[(v-1)%PS.length],cl=n>=64?16:8;for(let i=0,k=0;i<n;i+=cl,k++)C.chord[i]=prog[k%prog.length];
@@ -694,12 +699,13 @@ function drawEd(){const L=edL(),cvs=document.querySelector('.edwrap canvas');if(
   if(cur>=0){c.fillStyle='#ffffff30';c.fillRect(g.LW+cur*g.cw,0,g.cw,H)}}
 
 /* ---------- loop library ---------- */
-const DLOOPS={trap:[['Trap bounce',{k:'x......x..x.....',s:'........x.......',h:'x.x.x.x.x.x.xxxx'}],['Trap rolls',{k:'x.....x...x..x..',s:'........x.......',h:'xxxxxxxxxxxxxxxx'}],['Trap skip',{k:'x..x......x.....',s:'........x......x',h:'x.x.x.x.x.x.x.x.',o:'..............x.'}],['Half-time',{k:'x.........x.....',s:'........x.......',h:'x...x...x...x...',c:'x...............'}]],
+const DLOOPS={crunk:[['Crunk stomp',{k:'x..x..x...x.....',s:'....x.......x...',h:'x.x.x.x.x.x.x.x.'}],['Snare roll',{k:'x.....x...x..x..',s:'....x.......xxxx',h:'xxxxxxxxxxxxxxxx'}],['Cowbell bounce',{k:'x..x......x.x...',s:'....x.......x...',r:'..x...x...x...x.',h:'x.x.x.x.x.x.x.x.'}],['Club chant',{k:'x.x...x.x.x.....',s:'....x.......x...',h:'x...x...x...x...',c:'x...............'}]],
+  trap:[['Trap bounce',{k:'x......x..x.....',s:'........x.......',h:'x.x.x.x.x.x.xxxx'}],['Trap rolls',{k:'x.....x...x..x..',s:'........x.......',h:'xxxxxxxxxxxxxxxx'}],['Trap skip',{k:'x..x......x.....',s:'........x......x',h:'x.x.x.x.x.x.x.x.',o:'..............x.'}],['Half-time',{k:'x.........x.....',s:'........x.......',h:'x...x...x...x...',c:'x...............'}]],
   boombap:[['Classic boom bap',{k:'x.........x.....',s:'....x.......x...',h:'x.x.x.x.x.x.x.x.'}],['Head nod',{k:'x......x..x.....',s:'....x.......x..x',h:'x.x.x.x.x.x.x.x.'}],['Dusty break',{k:'x.x.......x.....',s:'....x.......x...',h:'x...x...x...x...',o:'..x.......'}],['Rim shot groove',{k:'x.........x..x..',s:'....x.......x...',r:'..x.....x....x..',h:'x.x.x.x.x.x.x.x.'}]],
   rnb:[['Slow jam',{k:'x.........x.....',s:'....x.......x...',h:'x.xxx.x.x.xxx.x.'}],['Late-night',{k:'x..x......x.....',s:'....x.......x...',r:'..........x.....',h:'x.x.x.x.x.x.x.x.'}],['Finger snaps',{k:'x.......x.x.....',r:'....x.......x...',h:'..x...x...x...x.'}],['Ballad',{k:'x.......x.......',s:'....x.......x...',h:'x...x...x...x...',c:'x...............'}]],
   lofi:[['Lazy Sunday',{k:'x......x..x.....',s:'....x.......x...',h:'x.x.x.x.x.x.x.x.'}],['Rainy day',{k:'x.........x..x..',s:'....x.......x...',h:'..x...x...x...x.'}],['Tape loop',{k:'x..x....x.......',s:'....x.......x...',r:'.......x........',h:'x.x.x.x.x.x.x.x.'}],['Brushes',{k:'x.......x.......',s:'....x.......x...',h:'xxxxxxxxxxxxxxxx'}]]};
 const DK={k:'kick',s:'snare',h:'hat',o:'ohat',r:'rim',t:'tom',c:'crash'};
-const ARPINST={trap:'harp',boombap:'piano',rnb:'ep',lofi:'piano'};
+const ARPINST={crunk:'brass',trap:'harp',boombap:'piano',rnb:'ep',lofi:'piano'};
 function loopBase(){const n=N();return {bpm:T?T.bpm:M.bpm,bars:T?T.bars:(meta()?meta().bars:M.bars),key:T?T.key:null,maj:T?T.maj:false,steps:blank(),n}}
 function makeLoop(kind,v){const gn=kitName(),b=loopBase(),n=b.n;delete b.n;const progs=T&&T.maj?PROGS_MAJ:PROGS[gn],prog=progs[v%progs.length],cl=n>=64?16:8,chordAt=i=>prog[Math.floor(i/cl)%prog.length];
   if(kind==='drums'){const [name,pat]=DLOOPS[gn][v];b.kind='drums';b.name=name;for(let i=0;i<n;i++)for(const [k,s] of Object.entries(pat))if(s[i%16]==='x')b.steps[DK[k]][i]=k==='h'?(i%4===0?.85:.6):k==='c'&&i>=16?0:.95;return b}
