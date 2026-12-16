@@ -169,6 +169,7 @@ body{font-family:Archivo,system-ui,sans-serif;background:var(--bg)}
 .sh-h b{font-stretch:112%;font-weight:900;font-size:22px}
 button:focus-visible,.btn:focus-within{outline-color:#ffd84a}
 @media(prefers-reduced-motion:reduce){#recBtn.on,.lpads button.wait,.hud.rec b:before{animation:none}}
+.dev .msg{margin:10px 0 0;background:#3a2a12;color:#ffe9b0;border:1px solid #6b4d1a;font-size:15px;line-height:1.35}
 </style></head><body>
 <header class="top"><div class="topin">
   <h1>Beatbox Studio</h1>
@@ -188,6 +189,7 @@ button:focus-visible,.btn:focus-within{outline-color:#ffd84a}
     <button id="playBtn"><span class="ico tri"></span><span>Play</span></button>
     <button id="addBtn" disabled><span class="ico plus"></span><span>Add</span></button>
   </div>
+  <div class="msg" id="msg" hidden></div>
   <div class="met" id="met">
     <div class="tempo"><button id="bpmDn" aria-label="Slower">−</button><output id="bpmV" aria-live="polite">90</output><span class="u">BPM</span><button id="bpmUp" aria-label="Faster">+</button></div>
     <div class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
@@ -198,7 +200,6 @@ button:focus-visible,.btn:focus-within{outline-color:#ffd84a}
 </div>
 <section class="mix">
   <div id="layers" aria-label="Layers"></div>
-  <div class="msg" id="msg" hidden></div>
   <div class="extra">
     <button id="undoBtn" disabled>Undo</button>
     <button id="newBtn">Start over</button>
@@ -646,7 +647,6 @@ function hudStart(cIn,beat,t0,dur,bar,tip){hudOff();const h=$('recHud'),B=h.quer
 /* ---------- record ---------- */
 async function record(){if(cap){cap.finish();return}if(!SMP.kick)return;AC();msg('');let st;const vmode=M.mode==='voice',after=!!T&&!vmode&&M.place==='after';
   if(after&&T.bars>=MAXB){msg('Your song is full (32 bars). Switch “Next recording goes” to “On top”, or trim a part first.');return}
-  if(vmode&&!T){msg('Make a beat first (beatbox, then Add). Then switch Record to “My voice” to rap or sing over it.');return}
   try{st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:!!T||vmode,noiseSuppression:false,autoGainControl:false}})}
   catch(e){msg(window.self!==window.top?'The microphone is blocked inside this viewer. Open hodgkinsnick.github.io/beatbox-studio in your browser to record, or tap “Use a recording”.':'Microphone access was refused. Tap the lock or ⓘ icon by the address bar, allow the microphone, then try again.');return}
   stop();PV=null;draw();const sr=ac.sampleRate,src=ac.createMediaStreamSource(st),pr=ac.createScriptProcessor(4096,1,1),z=ac.createGain();z.gain.value=0;chain(src,pr,z,ac.destination);
@@ -656,15 +656,16 @@ async function record(){if(cap){cap.finish();return}if(!SMP.kick)return;AC();msg
   const finish=()=>{hudOff();clearTimeout(auto);timers.forEach(clearTimeout);pr.disconnect();src.disconnect();st.getTracks().forEach(t=>t.stop());cap=null;quiet=false;stop();btns();
     const len=chunks.reduce((a,c)=>a+c.length,0);if(!len||t0===null){say('Nothing was recorded.','Tap Record and try again.');return}
     const buf=new AudioBuffer({length:len,sampleRate:sr,numberOfChannels:1}),all=new Float32Array(len);let o=0;for(const c of chunks){all.set(c,o);o+=c.length}buf.copyToChannel(all,0);
-    if(vmode){const sr2=buf.sampleRate,a=Math.max(0,Math.round((loopT+lat-t0)*sr2)),L2=Math.round(N()*sd()*sr2),vb=new AudioBuffer({length:L2,sampleRate:sr2,numberOfChannels:1}),d=vb.getChannelData(0);
+    if(vmode){const sr2=buf.sampleRate,free=!T,a=free?Math.max(0,Math.round(lat*sr2)):Math.max(0,Math.round((loopT+lat-t0)*sr2)),fb=free?Math.min(MAXB,Math.max(1,Math.ceil((all.length-a)/sr2/(15/M.bpm*16)))):0,L2=free?Math.round(fb*16*15/M.bpm*sr2):Math.round(N()*sd()*sr2),vb=new AudioBuffer({length:L2,sampleRate:sr2,numberOfChannels:1}),d=vb.getChannelData(0);
       let pk=0;for(let i=0;i<L2&&a+i<all.length;i++){d[i]=all[a+i];pk=Math.max(pk,Math.abs(d[i]))}if(pk<.01){say('I couldn’t hear your voice.','Get closer to the mic and try again.');return}
-      const k=Math.min(8,.7/pk);for(let i=0;i<L2;i++)d[i]*=k;const id=Date.now();VOX[id]=vb;PV={bpm:T.bpm,bars:T.bars,key:T.key,kind:'voice',steps:blank(),vox:id};lastTake=null;
-      say('Got your vocal, with a studio vocal sound added.','Tap Play to hear it with your beat, then Add to keep it.');btns();draw();stop();play();return}
+      const k=Math.min(8,.7/pk);for(let i=0;i<L2;i++)d[i]*=k;const id=Date.now();VOX[id]=vb;PV=free?{bpm:M.bpm,bars:fb,key:null,kind:'voice',steps:blank(),vox:id}:{bpm:T.bpm,bars:T.bars,key:T.key,kind:'voice',steps:blank(),vox:id};lastTake=null;
+      say('Got your vocal, with a studio vocal sound added.',free?'Tap Play to hear it, then Add to keep it. Then switch to Beatbox & hum to add a beat.':'Tap Play to hear it with your beat, then Add to keep it.');btns();draw();stop();play();return}
     const rel=t=>t0+t-lat-loopT,mk=tr=>{if(!loopT)return firstTake(tr);if(after)return afterTake(tr,(tr.kind==='drums'?tr.hits.map(h=>h.t):tr.notes.map(nt=>nt.t)).map(rel));if(T||!M.auto)return nextTake(tr,rel);
       const ev=tr.kind==='drums'?tr.hits.map(h=>rel(h.t)):tr.notes.map(nt=>rel(nt.t+nt.dur*.5));return build(tr,(tr.kind==='drums'?tr.hits.map(h=>h.t):tr.notes.map(nt=>nt.t)).map(rel),{bpm:M.bpm,bars:fitBars(Math.max(...ev)/(sd()*16)-.05),key:null})};lastTake={buf,mk};
     const tr=translate(buf);if(!tr){say('I didn’t hear anything I could use.','Try again a little louder, closer to the mic, or set Mic to Loose.');return}
     show(tr,mk(tr))};
   cap={finish,after};btns();
+  if(!T&&vmode){say('Recording your voice…','Rap or sing. Tap Stop when you’re done (up to 60 seconds).');hudStart(null,0,ac.currentTime,null,0);auto=setTimeout(()=>cap&&cap.finish(),60000);return}
   if(!T&&!M.on){say('Recording… beatbox or hum.','Tap Stop when you’re done (up to 30 seconds).');hudStart(null,0,ac.currentTime,null,0);auto=setTimeout(()=>cap&&cap.finish(),30000);return}
   /* a track exists: count in one bar, then record exactly one loop while it plays */
   const bar=sd()*16,beat=sd()*4,cIn=ac.currentTime+.25;loopT=cIn+bar;const auto1=(!T&&M.auto)||after,nb=after?Math.min(8,MAXB-T.bars):auto1?8:N()/16,endT=loopT+nb*bar+.2;for(let b=0;b<4;b++)click(cIn+b*beat,b===0);quiet=vmode?false:after?true:!M.hear;play(loopT);hudStart(cIn,beat,loopT,auto1?null:nb*bar,bar);
@@ -777,7 +778,7 @@ function setGenre(g){if(T){T.genre=g;saveT()}M.genre=g;saveM();if(playing){stop(
 function setMic(v){S.mic=v;S.sens=MIC[v].sens;try{localStorage.setItem('bbs-mic',v)}catch(e){}
   if(lastTake&&PV&&!cap){const tr=translate(lastTake.buf);if(tr)show(tr,lastTake.mk(tr));else{PV=null;stop();btns();draw();say('Nothing loud enough at this setting.','Try Normal or Loose.')}}}
 function showMet(){const vm=M.mode==='voice';$('placeRow').hidden=!T||vm;if(T&&!vm)chips($('placeChips'),[['after','After my song'],['top','On top (same time)']],()=>M.place,v=>{M.place=v;saveM();showMet();say(v==='after'?'Next recording goes after your song.':'Next recording plays on top of your song, at the same time.',v==='after'?'You’ll hear a click to keep time. Songs can be up to 32 bars.':'')});
-  $('hearRow').hidden=!T||(!vm&&M.place==='after');if(T)chips($('hearChips'),[[false,'Off'],[true,'On']],()=>M.hear,v=>{M.hear=v;saveM()});chips($('modeChips'),[['beat','Beatbox & hum'],['voice','My voice']],()=>M.mode,v=>{M.mode=v;saveM();say(v==='voice'?(T?'Voice mode: your real voice is kept, with a studio sound.':'Make a beat first, then record your voice over it.'):'Beatbox or hum: your sounds become instruments.',v==='voice'&&T?'You’ll hear your beat while you record. Headphones work best.':'')});chips($('micChips'),[['strict','Strict'],['normal','Normal'],['loose','Loose']],()=>S.mic,setMic);chips($('genreChips'),GENRES.map(g=>[g,KITS[g].name]),kitName,setGenre);$('humNote').textContent=`Beatbox becomes ${KITS[kitName()].name} drums. Hums become ${KITS[kitName()].hum}.`;$('bpmV').textContent=M.bpm;$('clkBtn').setAttribute('aria-pressed',M.on);$('clkBtn').textContent=M.on?'Click on':'Click off';
+  $('hearRow').hidden=!T||(!vm&&M.place==='after');if(T)chips($('hearChips'),[[false,'Off'],[true,'On']],()=>M.hear,v=>{M.hear=v;saveM()});chips($('modeChips'),[['beat','Beatbox & hum'],['voice','My voice']],()=>M.mode,v=>{M.mode=v;saveM();say(v==='voice'?(T?'Voice mode: your real voice is kept, with a studio sound.':'Voice mode: tap Record to rap or sing on your own. You can add a beat under it later.'):'Beatbox or hum: your sounds become instruments.',v==='voice'&&T?'You’ll hear your beat while you record. Headphones work best.':'')});chips($('micChips'),[['strict','Strict'],['normal','Normal'],['loose','Loose']],()=>S.mic,setMic);chips($('genreChips'),GENRES.map(g=>[g,KITS[g].name]),kitName,setGenre);$('humNote').textContent=`Beatbox becomes ${KITS[kitName()].name} drums. Hums become ${KITS[kitName()].hum}.`;$('bpmV').textContent=M.bpm;$('clkBtn').setAttribute('aria-pressed',M.on);$('clkBtn').textContent=M.on?'Click on':'Click off';
   $('lenRow').hidden=!!T;if(!T)chips($('barChips'),[[0,'Auto'],[1,'1 bar'],[2,'2 bars'],[4,'4 bars'],[8,'8 bars']],()=>M.auto?0:M.bars,v=>{M.auto=!v;if(v)M.bars=v;saveM()});
   $('lenRow').querySelector('span').textContent=M.on?'First recording:':'Click is off: record freely and the app finds your speed.';$('barChips').hidden=!M.on}
 function hold(btn,d){let t1=0,t2=0;const go=()=>setBpm(M.bpm+d),end=()=>{clearTimeout(t1);clearInterval(t2)};
