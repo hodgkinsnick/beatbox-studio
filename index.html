@@ -170,6 +170,7 @@ body{font-family:Archivo,system-ui,sans-serif;background:var(--bg)}
 button:focus-visible,.btn:focus-within{outline-color:#ffd84a}
 @media(prefers-reduced-motion:reduce){#recBtn.on,.lpads button.wait,.hud.rec b:before{animation:none}}
 .dev .msg{margin:10px 0 0;background:#3a2a12;color:#ffe9b0;border:1px solid #6b4d1a;font-size:15px;line-height:1.35}
+.gsong{width:100%;margin:8px 0;min-height:46px}.sph{margin:14px 0 6px;font-size:15px}.sptiles{display:flex;flex-wrap:wrap;gap:6px}.sptiles button{min-height:40px;padding:0 12px;font-size:13px;border-radius:12px}.sptiles button.on{background:var(--ink);color:var(--bg)}label.gsong{display:flex;align-items:center;justify-content:center}
 </style></head><body>
 <header class="top"><div class="topin">
   <h1>Beatbox Studio</h1>
@@ -205,6 +206,7 @@ button:focus-visible,.btn:focus-within{outline-color:#ffd84a}
     <button id="newBtn">Start over</button>
     <button id="mp3Btn" disabled>Save song (MP3)</button>
     <label class="btn"><input type="file" id="up" accept="audio/*,video/*">Use a recording</label>
+    <button id="splitBtn">Break up a song into sounds</button>
   </div>
 </section>
 <section class="setup" aria-label="Recording settings">
@@ -213,7 +215,7 @@ button:focus-visible,.btn:focus-within{outline-color:#ffd84a}
   <p class="humnote" id="humNote"></p>
   <div class="lenrow" id="placeRow"><span>Next recording goes:</span><div class="chips" id="placeChips" role="radiogroup" aria-label="Where the next recording goes"></div></div>
   <div class="lenrow" id="phonesRow"><span>Recording my voice with headphones in?</span><div class="chips" id="phonesChips" role="radiogroup" aria-label="Headphones"></div><p class="sub2">Yes gives the clearest, most natural voice. Say No if the beat plays from the phone speaker, so it gets filtered out of your vocal.</p></div>
-  <div class="lenrow" id="singRow"><span>Singer polish on my voice:</span><div class="chips" id="singChips" role="radiogroup" aria-label="Singer polish"></div><p class="sub2">Gently tunes your notes and adds a smooth, roomy sound, like a singer on a record.</p></div>
+  <div class="lenrow" id="singRow"><span>Singer polish on my voice:</span><div class="chips" id="singChips" role="radiogroup" aria-label="Singer polish"></div><p class="sub2">Tunes your notes, smooths and brightens your voice, and (More, Max) stacks it wide in stereo, like a finished record.</p></div>
   <div class="lenrow" id="hearRow"><span>Hear my layers while recording:</span><div class="chips" id="hearChips" role="radiogroup" aria-label="Hear layers while recording"></div></div>
   <div class="lenrow" id="lenRow"><span>First recording:</span><div class="chips" id="barChips"></div></div>
   <div class="lenrow"><span>Mic:</span><div class="chips" id="micChips" role="radiogroup" aria-label="Mic sensitivity"></div></div>
@@ -262,7 +264,7 @@ fixT();
 function mixT(){if(!T)return;fixT();T.steps=blank();for(const L of T.layers){if(!L.on)continue;for(const r of ROWS)for(let i=0;i<MAXS;i++){const v=L.steps[r][i];if(v)T.steps[r][i]=PITCHED.includes(r)?v:Math.max(T.steps[r][i],v)}}}
 const saveT=()=>{try{T?localStorage.setItem('bbs-track',JSON.stringify(T)):localStorage.removeItem('bbs-track')}catch(e){}if(typeof saveSong==='function')saveSong()};
 const meta=()=>T||PV;
-const M={bpm:90,on:true,bars:2,genre:'trap',hear:false,mode:'beat',auto:true,place:'after',singer:1};try{Object.assign(M,JSON.parse(localStorage.getItem('bbs-met'))||{})}catch(e){}if(T)M.bpm=T.bpm;
+const M={bpm:90,on:true,bars:2,genre:'trap',hear:false,mode:'beat',auto:true,place:'after',singer:1};try{Object.assign(M,JSON.parse(localStorage.getItem('bbs-met'))||{})}catch(e){}if(M.singV!==2){M.singer=3;M.singV=2}if(T)M.bpm=T.bpm;
 const saveM=()=>{try{localStorage.setItem('bbs-met',JSON.stringify(M))}catch(e){}};
 const N=()=>(PV&&PV.after?PV.bars:meta()?meta().bars:M.bars)*16,sd=()=>15/(meta()?meta().bpm:M.bpm),kitName=()=>(T&&T.genre)||M.genre||'trap',kit=()=>KITS[kitName()];
 const swOff=i=>i%2?(T&&T.swing!=null?T.swing:kit().swing)/100*sd()*.34:0;
@@ -343,7 +345,7 @@ async function getVox(ids){try{const db=await idb();for(const id of ids)if(id&&!
 async function loadVox(){const ids=SAMPS.filter(Boolean).map(x=>x.id);if(T)for(const L of T.layers){if(L.vox)ids.push(L.vox);if(L.pads)ids.push(...L.pads);if(L.inst&&/^mys_/.test(L.inst))ids.push(+L.inst.slice(4))}
   await getVox(ids);regPads('pads_cur',SAMPS.map(x=>x&&x.id));SAMPS.forEach(x=>x&&VOX[x.id]&&regOne(x.id,x.name));if(T)for(const L of T.layers){if(L.pads)regPads(L.inst,L.pads)}draw()}
 /* ---------- sampler: your own recorded sounds on 8 pads ---------- */
-var SAMPS=[];try{SAMPS=JSON.parse(localStorage.getItem('bbs-samp'))||[]}catch(e){}while(SAMPS.length<8)SAMPS.push(null);
+var SAMPS=[];try{SAMPS=JSON.parse(localStorage.getItem('bbs-samp'))||[]}catch(e){}while(SAMPS.length<16)SAMPS.push(null);
 const saveSamps=()=>{try{localStorage.setItem('bbs-samp',JSON.stringify(SAMPS))}catch(e){}};
 function instName(id){return INSTS[id]?INSTS[id][0]:/^pads_/.test(id)?'My sounds':/^mys_/.test(id)?'My sound':'Instrument'}
 function regPads(key,ids){if(!key)return;INSTS[key]=['My sounds','My sounds',60,[],'pads'];INST[key]={};(ids||[]).forEach((v,k)=>{if(v&&VOX[v])INST[key][60+k]=VOX[v]});LOADING[key]=Promise.resolve()}
@@ -351,12 +353,28 @@ function regOne(vid,name){const key='mys_'+vid;INSTS[key]=[name,'My sounds',60,[
 /* ---------- vocal pitch correction: find the pitch of your voice, pick the nearest note in the song's key,
    and move the voice there with PSOLA (cutting the voice into single vibrations and re-spacing them) ---------- */
 const TUNED=new Map(),TUNES=[[0,'Off'],[1,'Natural'],[2,'Tight'],[3,'Robot']];
-const voiceDesc=L=>[L.shift?`pitch ${L.shift>0?'up':'down'} ${Math.abs(L.shift)===12?'an octave':Math.abs(L.shift)===6?'half an octave':Math.abs(L.shift)+' semitones'}`:'normal pitch',L.dbl?'doubled':'',L.tune?'pitch fix '+TUNES[L.tune][1]:''].filter(Boolean).join(', ');
+const voiceDesc=L=>[L.pol?'polish: '+['','a little','more','max'][L.pol]:'',L.shift?`pitch ${L.shift>0?'up':'down'} ${Math.abs(L.shift)===12?'an octave':Math.abs(L.shift)===6?'half an octave':Math.abs(L.shift)+' semitones'}`:L.pol?'':'normal pitch',L.dbl?'doubled':'',L.tune&&!L.pol?'pitch fix '+TUNES[L.tune][1]:''].filter(Boolean).join(', ');
 function tuneKeyOf(){return T&&T.key!=null?T.key:null}
 /* voice changer: pitch fix, a pitch shift in semitones (keeps your timing), and doubling */
-const SING=[null,{tune:1,fx:{rev:.3,echo:.1,tone:.15}},{tune:2,dbl:true,fx:{rev:.4,echo:.18,tone:.2}}];
-const needProc=L=>L&&(L.tune||L.shift||L.dbl),procKey=(id,L)=>`${id}|${L.tune||0}|${tuneKeyOf()}|${L.shift||0}|${L.dbl?1:0}`;
-function voxProc(b,L){let o=L.tune||L.shift?autotune(b,L.tune||0,tuneKeyOf(),L.shift||0):b;if(L.dbl)o=doubleV(o);return o}
+const SING=[null,{tune:1,pol:1,fx:{rev:.3,echo:.1,tone:.1}},{tune:2,pol:2,fx:{rev:.38,echo:.16,tone:.12}},{tune:2,pol:3,fx:{rev:.45,echo:.22,tone:.15}}];
+function compS(x,sr,thrDb,ratio,att,rel){let env=0;const a=Math.exp(-1/(sr*att)),r=Math.exp(-1/(sr*rel)),thr=Math.pow(10,thrDb/20);for(let i=0;i<x.length;i++){const v=Math.abs(x[i]);env=v>env?a*env+(1-a)*v:r*env+(1-r)*v;if(env>thr)x[i]*=Math.pow(env/thr,1/ratio-1)}}
+const normP=(x,t)=>{let pk=0;for(let i=0;i<x.length;i++)pk=Math.max(pk,Math.abs(x[i]));if(pk>0)for(let i=0;i<x.length;i++)x[i]*=t/pk};
+/* record-ready vocal polish: warmth and clarity EQ, two-stage compression, a de-esser, a harmonic exciter for
+   sparkle and (stronger levels) wide stereo double-tracks, the stacked sound of a finished record */
+function polishV(b,lvl){const sr=b.sampleRate,x=Float32Array.from(b.getChannelData(0)),n=x.length,k=[0,.45,.75,1][lvl]||0;
+  biq(x,sr,'hp',100,0,.707);biq(x,sr,'peak',170,1.5*k,.9);biq(x,sr,'peak',450,-3*k,1.2);biq(x,sr,'peak',3800,3.5*k,.9);biq(x,sr,'shelf',10000,6*k,.7);
+  normP(x,.5);compS(x,sr,-16-10*k,2+5*k,.003,.09);normP(x,.6);compS(x,sr,-8,10,.0008,.05);
+  const sb=Float32Array.from(x);biq(sb,sr,'hp',5500,0,.707);biq(sb,sr,'hp',5500,0,.707);let es=0,ef=0;const ea=Math.exp(-1/(sr*.002)),er=Math.exp(-1/(sr*.06));
+  for(let i=0;i<n;i++){const vs=Math.abs(sb[i]),vf=Math.abs(x[i]);es=vs>es?ea*es+(1-ea)*vs:er*es+(1-er)*vs;ef=vf>ef?ea*ef+(1-ea)*vf:er*ef+(1-er)*vf;const red=es>ef*.35?1-ef*.35/es:0;x[i]-=sb[i]*red*.8}
+  const hb=Float32Array.from(x);biq(hb,sr,'hp',3000,0,.707);biq(hb,sr,'hp',3000,0,.707);for(let i=0;i<n;i++)x[i]+=Math.tanh(hb[i]*5)*.1*k;
+  const Lc=Float32Array.from(x),Rc=Float32Array.from(x);
+  if(lvl>=2){const tap=(d0,dm,hz,ph,i)=>{const d=sr*(d0+dm*Math.sin(2*Math.PI*hz*i/sr+ph)),j=i-d,q=Math.floor(j),f=j-q;return q>=0&&q+1<n?x[q]+(x[q+1]-x[q])*f:0};const g=lvl>=3?.42:.3;
+    for(let i=0;i<n;i++){Lc[i]+=g*tap(.013,.0018,.9,0,i)-g*.35*tap(.021,.002,1.3,1,i);Rc[i]+=g*tap(.019,.0022,1.3,2,i)-g*.35*tap(.011,.0015,.7,3,i)}}
+  let pk=0;for(let i=0;i<n;i++)pk=Math.max(pk,Math.abs(Lc[i]),Math.abs(Rc[i]));const gg=pk>0?.9/pk:1;const fl=Math.round(sr*.01);
+  for(let i=0;i<n;i++){const f=i<fl?i/fl:i>n-fl?(n-i)/fl:1;Lc[i]*=gg*f;Rc[i]*=gg*f}
+  const o=new AudioBuffer({length:n,sampleRate:sr,numberOfChannels:2});o.copyToChannel(Lc,0);o.copyToChannel(Rc,1);return o}
+const needProc=L=>L&&(L.tune||L.shift||L.dbl||L.pol),procKey=(id,L)=>`${id}|${L.tune||0}|${tuneKeyOf()}|${L.shift||0}|${L.dbl?1:0}|${L.pol||0}`;
+function voxProc(b,L){let o=L.tune||L.shift?autotune(b,L.tune||0,tuneKeyOf(),L.shift||0):b;if(L.dbl)o=doubleV(o);if(L.pol)o=polishV(o,L.pol);return o}
 function doubleV(b){const x=b.getChannelData(0),sr=b.sampleRate,n=x.length,o=new Float32Array(n);let pk=0,po=0;
   for(let i=0;i<n;i++){const d=sr*(.022+.007*Math.sin(2*Math.PI*.31*i/sr)),j=i-d,k=Math.floor(j),f=j-k,a=k>=0?x[k]:0,c=k+1>=0&&k+1<n?x[k+1]:0;o[i]=x[i]+.65*(a+(c-a)*f);pk=Math.max(pk,Math.abs(x[i]));po=Math.max(po,Math.abs(o[i]))}
   if(po>0){const g=pk/po*1.15;for(let i=0;i<n;i++)o[i]*=g}const nb=new AudioBuffer({length:n,sampleRate:sr,numberOfChannels:1});nb.copyToChannel(o,0);return nb}
@@ -428,7 +446,7 @@ function playSeg(G,id,t,vol,L,from,len){const b=tunedFor(id,L)||VOX[id];if(!b)re
 function playVox(G,id,t,vol,L){const b=tunedFor(id,L)||VOX[id];if(!b)return;const s=G.c.createBufferSource(),g=G.c.createGain(),off=Math.min(b.duration,((L&&L.voff)||0)*sd()),len=Math.min(b.duration-off,N()*sd());if(len<=0)return;s.buffer=b;g.gain.setValueAtTime(vol,t);
   for(const [p,q] of (L&&L.vcut)||[]){const a=t+Math.max(0,p)*sd(),e=t+q*sd();g.gain.setTargetAtTime(0,a,.008);g.gain.setTargetAtTime(vol,e,.008)}chain(s,g,strip(G,L,G.voice));s.start(t,off);s.stop(t+len)}
 function playStep(G,i,t,withPV,mute){if(!T&&!PV)return;const solo=T&&T.layers.some(L=>L.on&&L.solo),src=T?T.layers.filter(L=>L.on&&(!solo||L.solo)):[];if(withPV&&LIVE.layers.length+Object.keys(LIVE.next||{}).length){if(i%16===0&&LIVE.next){Object.assign(LIVE.on,LIVE.next);LIVE.next=null;liveBuild();if(LIVE.ui)LIVE.ui()}src.push(...LIVE.layers)}
-  if(withPV&&PV)src.push({id:'pv',steps:PV.steps,vol:1,vox:PV.vox,tune:PV.tune,dbl:PV.dbl,shift:PV.shift,fx:PV.fx,poly:PV.poly,inst:PV.inst,kit:PV.kit,offs:PV.offs,feel:PV.feel});
+  if(withPV&&PV)src.push({id:'pv',steps:PV.steps,vol:1,vox:PV.vox,tune:PV.tune,dbl:PV.dbl,shift:PV.shift,fx:PV.fx,pol:PV.pol,poly:PV.poly,inst:PV.inst,kit:PV.kit,offs:PV.offs,feel:PV.feel});
   const fo=(L,o)=>o&&L.feel?Math.max(-.45,Math.min(.45,o))*L.feel*sd():0,T0=G.c.currentTime;
   for(const L of src){if(L.vox&&!(mute&&mute.vox))for(const [st,f,l] of vsegOf(L))if(st===i)playSeg(G,L.vox,t,L.vol,L,f,Math.min(l,N()-i));if(L.poly&&L.poly[i]&&!(mute&&mute.poly))for(const [m,len,v,o] of L.poly[i])playNote(G,L,m,Math.max(T0,t+fo(L,o)),len*sd(),(v||.8)*L.vol);
     for(const r of ROWS){if(mute&&mute[r])continue;const v=L.steps[r]&&L.steps[r][i];if(!v)continue;const tt=L.feel&&L.offs&&L.offs[r]?Math.max(T0,t+fo(L,L.offs[r][i])):t;if(r==='chord')trig(G,r,tt,.9*L.vol,v,chordLen(L.steps,i),L);else if(PITCHED.includes(r))trig(G,r,tt,.95*L.vol,v,2,L);else trig(G,r,tt,v*L.vol,0,2,L)}}}
@@ -703,7 +721,7 @@ async function record(){if(cap){cap.finish();return}if(!SMP.kick)return;AC();msg
     if(vmode){const sr2=buf.sampleRate,free=!T,a=free?Math.max(0,Math.round(lat*sr2)):Math.max(0,Math.round((loopT+lat-t0)*sr2)),fb=free?Math.min(MAXB,Math.max(1,Math.ceil((all.length-a)/sr2/(15/M.bpm*16)))):0,L2=free?Math.round(fb*16*15/M.bpm*sr2):Math.round(N()*sd()*sr2),vb=new AudioBuffer({length:L2,sampleRate:sr2,numberOfChannels:1}),d=vb.getChannelData(0);
       let pk=0;for(let i=0;i<L2&&a+i<all.length;i++){d[i]=all[a+i];pk=Math.max(pk,Math.abs(d[i]))}if(pk<.01){say('I couldn’t hear your voice.','Get closer to the mic and try again.');return}
       const k=Math.min(8,.7/pk);for(let i=0;i<L2;i++)d[i]*=k;const id=Date.now();VOX[id]=cleanVox(vb);PV=free?{bpm:M.bpm,bars:fb,key:null,kind:'voice',steps:blank(),vox:id}:{bpm:T.bpm,bars:T.bars,key:T.key,kind:'voice',steps:blank(),vox:id};lastTake=null;
-      {const sg=SING[M.singer||0];if(sg){PV.tune=sg.tune;if(sg.dbl)PV.dbl=true;PV.fx={...sg.fx}}liveFx({id:'pv',fx:PV.fx||{}});ensurePV()}say(M.singer?'Got your vocal, cleaned up with a singer polish.':'Got your vocal, cleaned up and studio-polished.',free?'Tap Play to hear it, then Add to keep it. Then switch to Beatbox & hum to add a beat.':'Tap Play to hear it with your beat, then Add to keep it.');btns();draw();stop();play();return}
+      {const sg=SING[M.singer||0];if(sg){PV.tune=sg.tune;PV.pol=sg.pol;PV.fx={...sg.fx}}liveFx({id:'pv',fx:PV.fx||{}});ensurePV()}say(M.singer?'Got your vocal, cleaned up with a singer polish.':'Got your vocal, cleaned up and studio-polished.',free?'Tap Play to hear it, then Add to keep it. Then switch to Beatbox & hum to add a beat.':'Tap Play to hear it with your beat, then Add to keep it.');btns();draw();stop();play();return}
     const rel=t=>t0+t-lat-loopT,mk=tr=>{if(!loopT)return firstTake(tr);if(after)return afterTake(tr,(tr.kind==='drums'?tr.hits.map(h=>h.t):tr.notes.map(nt=>nt.t)).map(rel));if(T||!M.auto)return nextTake(tr,rel);
       const ev=tr.kind==='drums'?tr.hits.map(h=>rel(h.t)):tr.notes.map(nt=>rel(nt.t+nt.dur*.5));return build(tr,(tr.kind==='drums'?tr.hits.map(h=>h.t):tr.notes.map(nt=>nt.t)).map(rel),{bpm:M.bpm,bars:fitBars(Math.max(...ev)/(sd()*16)-.05),key:null})};lastTake={buf,mk};
     const tr=translate(buf);if(!tr){say('I didn’t hear anything I could use.','Try again a little louder, closer to the mic, or set Mic to Loose.');return}
@@ -729,13 +747,13 @@ $('recBtn').onclick=record;$('bandBtn').onclick=makeBand;
 $('playBtn').onclick=()=>{if(!meta())return;playing?stop():play()};
 $('addBtn').onclick=()=>{if(!PV)return;pushH();
   if(!T)T={bpm:PV.bpm,bars:PV.bars,key:PV.key,maj:PV.maj,genre:M.genre,layers:[],steps:blank()};if(T.key==null&&PV.key!=null){T.key=PV.key;T.maj=PV.maj}const wasAfter=PV.after,ob=T.bars;if(PV.after){secsOf();T.bars=PV.bars;T.secs.push({name:'Part '+(T.secs.length+1),bars:PV.bars-ob})}
-  const kd=PV.kind||'drums',k=T.layers.filter(L=>L.kind===kd).length+1,id=Date.now()+Math.random();const NL={id,name:PV.name||({hum:kit().hum.replace(/^./,c=>c.toUpperCase())+' ',voice:'Vocal '}[kd]||'Beat ')+k,kind:kd,steps:PV.steps,on:true,vol:1,vox:PV.vox};for(const x of ['poly','inst','kit','role','offs','feel','pads','tune','shift','dbl','fx'])if(PV[x]!=null)NL[x]=PV[x];T.layers.push(NL);if(PV.vox)putVox(PV.vox);mixT();
+  const kd=PV.kind||'drums',k=T.layers.filter(L=>L.kind===kd).length+1,id=Date.now()+Math.random();const NL={id,name:PV.name||({hum:kit().hum.replace(/^./,c=>c.toUpperCase())+' ',voice:'Vocal '}[kd]||'Beat ')+k,kind:kd,steps:PV.steps,on:true,vol:1,vox:PV.vox};for(const x of ['poly','inst','kit','role','offs','feel','pads','tune','shift','dbl','fx','pol'])if(PV[x]!=null)NL[x]=PV[x];T.layers.push(NL);if(PV.vox)putVox(PV.vox);mixT();
   lastTake=null;PV=null;saveT();btns();draw();showMet();say(wasAfter?`Added after your song. It’s now ${T.bars} bars long.`:`Added as layer ${T.layers.length}.`,M.place==='after'&&M.mode!=='voice'?'Tap Record to add the next part after it, or switch “Next recording goes” to On top.':T.layers.some(L=>L.kind==='band')?'Tap Record to layer another part on top.':'Tap ✨ Make it a song to add a band, or Record another layer on top.');showLayers()};
 function undo(){if(!hist.length||cap)return;const h=JSON.parse(hist.pop());T=h.T;PV=h.PV;fixT();if(T)T.layers.forEach(liveFx);fixSteps(PV);if(T)M.bpm=T.bpm;else if(PV)M.bpm=PV.bpm;if(T)mixT();saveT();btns();draw();showLayers();showMet();say('Undone.',hist.length?`You can undo ${hist.length} more.`:'')}
 $('undoBtn').onclick=undo;window.__bbsState=()=>({T,PV,undo:hist.length});window.__clean=(d,sr)=>{const b=new AudioBuffer({length:d.length,sampleRate:sr,numberOfChannels:1});b.copyToChannel(Float32Array.from(d),0);const t0=performance.now(),o=cleanVox(b);return {ms:performance.now()-t0,out:Array.from(o.getChannelData(0))}};window.__autotune=(d,sr,mode,key,sh)=>{const b=new AudioBuffer({length:d.length,sampleRate:sr,numberOfChannels:1});b.copyToChannel(Float32Array.from(d),0);const t0=performance.now(),o=autotune(b,mode,key,sh||0);return {ms:performance.now()-t0,out:Array.from(o.getChannelData(0))}};window.__inst=()=>Object.fromEntries(Object.entries(INST).map(([k,v])=>[k,Object.entries(v).map(([m,b])=>m+':'+b.duration.toFixed(2)).join(' ')]));  /* read-only, for testing */$('undo2').onclick=undo;
 $('newBtn').onclick=e=>{const b=e.currentTarget;if(!b.dataset.arm){b.dataset.arm=1;b.textContent='Tap again to clear';setTimeout(()=>{delete b.dataset.arm;b.textContent='Start over'},3000);return}
   delete b.dataset.arm;b.textContent='Start over';pushH();T=null;PV=null;saveT();stop();btns();draw();showLayers();showMet();say('Fresh start.','Tap Record and beatbox or hum anything.')};
-$('up').onchange=e=>{const f=e.target.files[0];if(f)useFile(f);e.target.value=''};
+$('splitBtn').onclick=()=>openSplit();window.__split=async ab=>{AC();const buf=await ac.decodeAudioData(ab);const sp=await splitSong(buf,()=>{});return sp};$('up').onchange=e=>{const f=e.target.files[0];if(f)useFile(f);e.target.value=''};
 let dl=null;(async()=>{try{dl=window.claude&&await window.claude.use('downloads')}catch(e){}})();
 const lame=()=>window.lamejs?Promise.resolve():new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/lamejs/1.2.1/lame.min.js';s.onload=res;s.onerror=rej;document.head.appendChild(s)});
 /* one-tap mastering for the saved song: tidy the lows, add air, glue it with a compressor, bring it up to a
@@ -811,8 +829,8 @@ function panel(L){const d=document.createElement('div');d.className='lpanel';con
     const VP=[[-12,'−1 oct'],[-6,'−½ oct'],[-3,'−3'],[0,'Normal'],[3,'+3'],[6,'+½ oct'],[12,'+1 oct']],busy=v=>{say('Changing your voice…','');setTimeout(()=>{ensureTuned();const pe=d.previousElementSibling,sm=pe&&pe.querySelector('.meta small');if(sm)sm.textContent=needProc(L)?'Your voice · '+voiceDesc(L):'Your voice · studio vocal sound';say(`${L.name}: ${voiceDesc(L)}.`,'Tap Play to hear it.')},30)};
     const lp=document.createElement('div');lp.className='lfeel';lp.append(el('span',null,'Voice pitch'));const pc=el('div','chips');chips(pc,VP,()=>L.shift||0,v=>{edit(()=>{if(v)L.shift=v;else delete L.shift});busy()});lp.append(pc,el('p','sub2','Lower = deeper voice. Your timing stays the same.'));d.append(lp);
     const ld=document.createElement('div');ld.className='lfeel';ld.append(el('span',null,'Double my voice'));const dc=el('div','chips');chips(dc,[[false,'Off'],[true,'On']],()=>!!L.dbl,v=>{edit(()=>{if(v)L.dbl=true;else delete L.dbl});busy()});ld.append(dc);d.append(ld);
-    const VS=[['Singer',{tune:1},SING[1].fx],['Singer+',{tune:2,dbl:true},SING[2].fx],['Deep',{shift:-6},{}],['Deep + raspy',{shift:-6},{drive:.55,tone:.15,rev:.15}],['Heavy auto-tune',{tune:3,dbl:true},{rev:.25,echo:.2,tone:.2}],['Deep auto-tune',{tune:3,dbl:true,shift:-6},{rev:.25,echo:.2,tone:.2}],['Raspy',{},{drive:.55,tone:.15,rev:.15}],['Megaphone',{},{drive:.9,tone:-.45}],['High',{shift:5},{rev:.2}],['Chipmunk',{shift:12},{rev:.1}],['Plain',{},{}]];
-    const vs=document.createElement('div');vs.className='presets';for(const [nm,v,f] of VS){const b=document.createElement('button');b.textContent=nm;b.onclick=()=>{edit(()=>{delete L.shift;delete L.dbl;L.tune=v.tune||0;if(v.shift)L.shift=v.shift;if(v.dbl)L.dbl=true;L.fx={...f}});liveFx(L);showLayers();say('Changing your voice…','');setTimeout(()=>{ensureTuned();say(`${L.name}: ${nm} voice.`,'Tap Play to hear it. Tap Undo to go back.')},30)};vs.append(b)}
+    const VS=[['Polished (max)',{tune:2,pol:3},SING[3].fx],['Polished',{tune:2,pol:2},SING[2].fx],['Singer',{tune:1,pol:1},SING[1].fx],['Deep',{shift:-6},{}],['Deep + raspy',{shift:-6},{drive:.55,tone:.15,rev:.15}],['Heavy auto-tune',{tune:3,dbl:true},{rev:.25,echo:.2,tone:.2}],['Deep auto-tune',{tune:3,dbl:true,shift:-6},{rev:.25,echo:.2,tone:.2}],['Raspy',{},{drive:.55,tone:.15,rev:.15}],['Megaphone',{},{drive:.9,tone:-.45}],['High',{shift:5},{rev:.2}],['Chipmunk',{shift:12},{rev:.1}],['Plain',{},{}]];
+    const vs=document.createElement('div');vs.className='presets';for(const [nm,v,f] of VS){const b=document.createElement('button');b.textContent=nm;b.onclick=()=>{edit(()=>{delete L.shift;delete L.dbl;delete L.pol;L.tune=v.tune||0;if(v.shift)L.shift=v.shift;if(v.dbl)L.dbl=true;if(v.pol)L.pol=v.pol;L.fx={...f}});liveFx(L);showLayers();say('Changing your voice…','');setTimeout(()=>{ensureTuned();say(`${L.name}: ${nm} voice.`,'Tap Play to hear it. Tap Undo to go back.')},30)};vs.append(b)}
     const vl=document.createElement('label');vl.innerHTML='<span>Voice styles</span>';vl.append(vs);d.append(vl)}
   const PRE=L.vox?[['Natural',{}],['Studio',{rev:.25,tone:.2}],['Big room',{rev:.75}],['Echo',{echo:.45,rev:.2}],['Radio',{tone:-.55,drive:.35}],['Telephone',{tone:-.8,drive:.6}],['Gritty',{drive:.75,tone:.3}]]
       :[['Clean',{}],['Warm',{tone:-.35,rev:.15}],['Bright',{tone:.5}],['Space',{rev:.7,echo:.25}],['Dub echo',{echo:.6,rev:.2}],['Crunch',{drive:.6}],['Lo-fi',{tone:-.7,drive:.3}]];
@@ -827,7 +845,7 @@ function setBpm(v){M.bpm=Math.max(60,Math.min(180,Math.round(v)));if(T){T.bpm=M.
 function setGenre(g){if(T){T.genre=g;saveT()}M.genre=g;saveM();if(playing){stop();play()}showMet();draw()}
 function setMic(v){S.mic=v;S.sens=MIC[v].sens;try{localStorage.setItem('bbs-mic',v)}catch(e){}
   if(lastTake&&PV&&!cap){const tr=translate(lastTake.buf);if(tr)show(tr,lastTake.mk(tr));else{PV=null;stop();btns();draw();say('Nothing loud enough at this setting.','Try Normal or Loose.')}}}
-function showMet(){const vm=M.mode==='voice';$('phonesRow').hidden=!vm;$('singRow').hidden=!vm;chips($('singChips'),[[0,'Off'],[1,'A little'],[2,'More']],()=>M.singer||0,v=>{M.singer=v;saveM();say(v?`Singer polish: ${v===1?'a little':'more'}. It’s added to your next vocal.`:'Singer polish off.','You can change it on any vocal under Sound.')});chips($('phonesChips'),[[false,'No'],[true,'Yes']],()=>!!M.phones,v=>{M.phones=v;saveM();say(v?'Headphones on: your voice is recorded with nothing filtered out.':'No headphones: the beat is filtered out of your vocal.','')});$('placeRow').hidden=!T||vm;if(T&&!vm)chips($('placeChips'),[['after','After my song'],['top','On top (same time)']],()=>M.place,v=>{M.place=v;saveM();showMet();say(v==='after'?'Next recording goes after your song.':'Next recording plays on top of your song, at the same time.',v==='after'?'You’ll hear a click to keep time. Songs can be up to 32 bars.':'')});
+function showMet(){const vm=M.mode==='voice';$('phonesRow').hidden=!vm;$('singRow').hidden=!vm;chips($('singChips'),[[0,'Off'],[1,'A little'],[2,'More'],[3,'Max']],()=>M.singer||0,v=>{M.singer=v;saveM();say(v?`Singer polish: ${['','a little','more','max'][v]}. It’s added to your next vocal.`:'Singer polish off.','You can change it on any vocal under Sound.')});chips($('phonesChips'),[[false,'No'],[true,'Yes']],()=>!!M.phones,v=>{M.phones=v;saveM();say(v?'Headphones on: your voice is recorded with nothing filtered out.':'No headphones: the beat is filtered out of your vocal.','')});$('placeRow').hidden=!T||vm;if(T&&!vm)chips($('placeChips'),[['after','After my song'],['top','On top (same time)']],()=>M.place,v=>{M.place=v;saveM();showMet();say(v==='after'?'Next recording goes after your song.':'Next recording plays on top of your song, at the same time.',v==='after'?'You’ll hear a click to keep time. Songs can be up to 32 bars.':'')});
   $('hearRow').hidden=!T||(!vm&&M.place==='after');if(T)chips($('hearChips'),[[false,'Off'],[true,'On']],()=>M.hear,v=>{M.hear=v;saveM()});chips($('modeChips'),[['beat','Beatbox & hum'],['voice','My voice']],()=>M.mode,v=>{M.mode=v;saveM();say(v==='voice'?(T?'Voice mode: your real voice is kept, with a studio sound.':'Voice mode: tap Record to rap or sing on your own. You can add a beat under it later.'):'Beatbox or hum: your sounds become instruments.',v==='voice'&&T?'You’ll hear your beat while you record. Headphones work best.':'')});chips($('micChips'),[['strict','Strict'],['normal','Normal'],['loose','Loose']],()=>S.mic,setMic);chips($('genreChips'),GENRES.map(g=>[g,KITS[g].name]),kitName,setGenre);$('humNote').textContent=`Beatbox becomes ${KITS[kitName()].name} drums. Hums become ${KITS[kitName()].hum}.`;$('bpmV').textContent=M.bpm;$('clkBtn').setAttribute('aria-pressed',M.on);$('clkBtn').textContent=M.on?'Click on':'Click off';
   $('lenRow').hidden=!!T;if(!T)chips($('barChips'),[[0,'Auto'],[1,'1 bar'],[2,'2 bars'],[4,'4 bars'],[8,'8 bars']],()=>M.auto?0:M.bars,v=>{M.auto=!v;if(v)M.bars=v;saveM()});
   $('lenRow').querySelector('span').textContent=M.on?'First recording:':'Click is off: record freely and the app finds your speed.';$('barChips').hidden=!M.on}
@@ -876,6 +894,69 @@ const PADS=[['kick','Kick','#ff4f1a'],['snare','Snare','#ffb340'],['hat','Hi-hat
 const FEELS=[[0,'On the grid'],[.5,'Light'],[1,'As I played']];
 const TI={mode:'keys',inst:null,oct:0,kit:'',rec:null,repeat:false,snap:1};
 function diatonic(){const maj=!!(T?T.maj:false);return maj?[3,4,5,6,7,1,2]:[1,2,3,4,5,6,7]}
+/* ---------- break up a song: split it into drums, bass, vocals and music (harmonic/percussive
+   separation plus centre-channel detection), then cut each part into single sounds for the pads ---------- */
+const yieldUI=()=>new Promise(r=>setTimeout(r,0));
+function medOf(a,n){for(let i=1;i<n;i++){const v=a[i];let j=i-1;while(j>=0&&a[j]>v){a[j+1]=a[j];j--}a[j+1]=v}return a[n>>1]}
+async function splitSong(buf,prog){const sr=buf.sampleRate,len=Math.min(buf.length,Math.round(sr*100)),X0=buf.getChannelData(0),X1=buf.numberOfChannels>1?buf.getChannelData(1):X0;
+  const N=2048,H=512,nb=N/2+1,K=Math.min(nb,Math.round(11000/sr*N)+1),nf=Math.max(1,Math.floor((len-N)/H)+1),win=new Float32Array(N);for(let i=0;i<N;i++)win[i]=.5-.5*Math.cos(2*Math.PI*i/N);
+  const mag=new Float32Array(nf*K),cen=new Uint8Array(nf*K),re=new Float64Array(N),im=new Float64Array(N);let stereo=0,tot=0;
+  for(let f=0;f<nf;f++){const o=f*H;for(let i=0;i<N;i++){re[i]=X0[o+i]*win[i];im[i]=X1[o+i]*win[i]}fftIP(re,im);
+    for(let k=0;k<K;k++){const j=(N-k)%N,lr=(re[k]+re[j])/2,li=(im[k]-im[j])/2,rr=(im[k]+im[j])/2,ri=(re[j]-re[k])/2,mr=(lr+rr)/2,mi=(li+ri)/2,pl=lr*lr+li*li,pr=rr*rr+ri*ri,pm=mr*mr+mi*mi;
+      mag[f*K+k]=Math.sqrt(pm);const c=(pl+pr)>1e-12?2*pm/(pl+pr):1;cen[f*K+k]=Math.round(Math.min(1,c)*255);const d=(lr-rr)*(lr-rr)+(li-ri)*(li-ri);stereo+=d;tot+=pl+pr}
+    if(f%400===0){prog(f/nf*.3);await yieldUI()}}
+  const isSt=tot>0&&stereo/tot>.004,hm=new Float32Array(nf*K),W=8,tmp=new Float32Array(2*W+1);
+  for(let f=0;f<nf;f++){for(let k=0;k<K;k++){let n=0;for(let t=Math.max(0,f-W);t<=Math.min(nf-1,f+W);t++)tmp[n++]=mag[t*K+k];const Mh=medOf(tmp,n);n=0;for(let q=Math.max(0,k-W);q<=Math.min(K-1,k+W);q++)tmp[n++]=mag[f*K+q];const Mp=medOf(tmp,n);hm[f*K+k]=Mh*Mh/(Mh*Mh+Mp*Mp+1e-12)}
+    if(f%200===0){prog(.3+f/nf*.35);await yieldUI()}}
+  const out=[0,1,2,3].map(()=>new Float32Array(len+N)),hz=sr/N;
+  for(let f=0;f<nf;f++){const o=f*H;for(let i=0;i<N;i++){re[i]=(X0[o+i]+X1[o+i])*.5*win[i];im[i]=0}fftIP(re,im);
+    const A=[new Float64Array(N),new Float64Array(N),new Float64Array(N),new Float64Array(N)],B=[new Float64Array(N),new Float64Array(N),new Float64Array(N),new Float64Array(N)];
+    for(let k=0;k<nb;k++){const kk=Math.min(k,K-1),h=hm[f*K+kk],fr=k*hz,lw=fr<120?1:fr>300?0:(300-fr)/180,c=cen[f*K+kk]/255,cw=isSt?Math.max(0,Math.min(1,(c-.55)/.4)):1,
+        w=[1-h,h*lw,h*(1-lw)*cw,h*(1-lw)*(1-cw)];for(let s2=0;s2<4;s2++){A[s2][k]=re[k]*w[s2];B[s2][k]=im[k]*w[s2]}}
+    for(let p2=0;p2<4;p2+=2){const zr=new Float64Array(N),zi=new Float64Array(N);
+      for(let k=0;k<nb;k++){const ar=A[p2][k],ai=B[p2][k],br=A[p2+1][k],bi=B[p2+1][k];zr[k]=ar-bi;zi[k]=ai+br;if(k>0&&k<N/2){zr[N-k]=ar+bi;zi[N-k]=-ai+br}}
+      for(let i=0;i<N;i++)zi[i]=-zi[i];fftIP(zr,zi);for(let i=0;i<N;i++){out[p2][o+i]+=zr[i]/N*win[i]/1.5;out[p2+1][o+i]+=-zi[i]/N*win[i]/1.5}}
+    if(f%200===0){prog(.65+f/nf*.3);await yieldUI()}}
+  return {sr,isSt,parts:out.map(a=>a.subarray(0,len))}}
+function envOf(x,hop){const n=Math.floor(x.length/hop),e=new Float32Array(n);for(let i=0;i<n;i++){let q=0;for(let j=i*hop;j<(i+1)*hop;j++)q+=x[j]*x[j];e[i]=Math.sqrt(q/hop)}return e}
+function cutBuf(x,sr,a,b,fade){a=Math.max(0,a);b=Math.min(x.length,b);const n=b-a;if(n<sr*.03)return null;const o=new AudioBuffer({length:n,sampleRate:sr,numberOfChannels:1}),d=o.getChannelData(0);let pk=0;for(let i=0;i<n;i++)pk=Math.max(pk,Math.abs(x[a+i]));if(pk<1e-4)return null;
+  const fi=Math.round(sr*.003),fo=Math.round(sr*fade);for(let i=0;i<n;i++)d[i]=x[a+i]*.9/pk*(i<fi?i/fi:1)*(i>n-fo?(n-i)/fo:1);return o}
+function onsetsOf(x,sr,gap){const hop=256,e=envOf(x,hop);let mx=0;for(const v of e)mx=Math.max(mx,v);const out=[];let last=-1e9;
+  for(let i=4;i<e.length-1;i++){let m=0;for(let j=i-4;j<i;j++)m+=e[j];m/=4;if(e[i]>mx*.08&&e[i]>m*1.8+mx*.01&&e[i]>=e[i+1]*.9&&(i-last)*hop/sr>gap){let a=i;while(a>i-4&&e[a-1]<e[a])a--;out.push({s:a*hop,pk:e[i]});last=i}}return out}
+function featOf(b){const x=b.getChannelData(0),sr=b.sampleRate,N=1024,re=new Float64Array(N),im=new Float64Array(N);for(let i=0;i<N;i++)re[i]=(x[i]||0)*(.5-.5*Math.cos(2*Math.PI*i/N));fftIP(re,im);
+  let lo=0,hi=0,all=1e-12,c=0;for(let k=1;k<N/2;k++){const p=re[k]*re[k]+im[k]*im[k],f=k*sr/N;all+=p;c+=p*f;if(f<150)lo+=p;if(f>5000)hi+=p}return {lo:lo/all,hi:hi/all,cen:c/all}}
+function pickDistinct(list,n,dist){const out=[];for(const it of list.sort((a,b)=>b.score-a.score)){if(out.length>=n)break;if(out.every(o=>dist(o,it)))out.push(it)}return out}
+function chopSong(sp){const {sr,parts}=sp,R=[];
+  /* drums: single hits */
+  const hits=[];const on=onsetsOf(parts[0],sr,.07);on.forEach((h,i)=>{const nx=i+1<on.length?on[i+1].s:h.s+sr;const b=cutBuf(parts[0],sr,h.s-Math.round(sr*.003),Math.min(nx,h.s+Math.round(sr*.45)),.02);if(!b)return;const f=featOf(b);
+    const cls=f.lo>.4?'Kick':f.hi>.3&&f.lo<.15?'Hi-hat':'Snare';hits.push({b,f,cls,t:h.s/sr,score:h.pk})});
+  for(const cls of ['Kick','Snare','Hi-hat'])pickDistinct(hits.filter(h=>h.cls===cls),4,(a,c)=>Math.abs(Math.log(a.f.cen/c.f.cen))>.12||Math.abs(a.f.lo-c.f.lo)>.12).forEach((h,i)=>R.push({grp:'Drums',name:`${cls} ${i+1}`,b:h.b}));
+  /* bass: single notes */
+  const bo=onsetsOf(parts[1],sr,.15),bn=[];bo.forEach((h,i)=>{const nx=i+1<bo.length?bo[i+1].s:h.s+sr;const b=cutBuf(parts[1],sr,h.s,Math.min(nx,h.s+Math.round(sr*.9)),.05);if(b&&b.duration>.15)bn.push({b,t:h.s/sr,score:h.pk})});
+  pickDistinct(bn,4,(a,c)=>Math.abs(a.t-c.t)>2).forEach((h,i)=>R.push({grp:'Bass',name:`Bass ${i+1}`,b:h.b}));
+  /* vocals and music: phrases between pauses */
+  const phr=(x,grp,label,n)=>{const hop=Math.round(sr*.02),e=envOf(x,hop);let mx=0;for(const v of e)mx=Math.max(mx,v);const th=mx*.14,regs=[];let a=-1,g=0;
+    for(let i=0;i<=e.length;i++){const up=i<e.length&&e[i]>th;if(up){if(a<0)a=i;g=0}else if(a>=0){g++;if(g>12||i===e.length){regs.push([a,i-g+1]);a=-1;g=0}}}
+    const cand=[];for(let [p,q] of regs){if((q-p)*hop/sr<.35)continue;while((q-p)*hop/sr>3.2){const m=p+Math.round(2*sr/hop);cand.push([p,m]);p=m}cand.push([p,q])}
+    pickDistinct(cand.filter(([p,q])=>(q-p)*hop/sr>=.35).map(([p,q])=>{let en=0;for(let i=p;i<q;i++)en+=e[i];return {p,q,t:p*hop/sr,score:en/Math.sqrt(q-p)}}),n,(o,c)=>Math.abs(o.t-c.t)>1.5)
+      .sort((o,c)=>o.t-c.t).forEach((r,i)=>{const b=cutBuf(x,sr,r.p*hop-Math.round(sr*.01),r.q*hop+Math.round(sr*.08),.08);if(b)R.push({grp,name:`${label} ${i+1}`,b})})};
+  phr(parts[2],sp.isSt?'Vocals':'Vocals & music',sp.isSt?'Vocal':'Chop',6);if(sp.isSt)phr(parts[3],'Music','Music',5);
+  return R}
+function openSplit(back){let found=null,sel=null,src=null,busy=false;
+  const play1=b=>{AC();if(src)try{src.stop()}catch(e){}src=ac.createBufferSource();src.buffer=b;src.connect(ac.destination);src.start()};
+  const toPad=(k,it)=>{const id=Date.now()+k;VOX[id]=it.b;putVox(id);SAMPS[k]={id,name:it.name.slice(0,20)};saveSamps();regPads('pads_cur',SAMPS.map(x=>x&&x.id));regOne(id,SAMPS[k].name)};
+  openSheet('Break up a song',body=>{const draw2=()=>{body.innerHTML='';
+    body.append(el('p','sub2','Pick a song or beat from your phone. The app pulls out its drums, bass, vocals and music, and cuts them into single sounds you can put on your pads. It uses the first 100 seconds.'));
+    const lb=el('label','btn gsong');const inp=el('input');inp.type='file';inp.accept='audio/*,video/*';lb.append(inp,document.createTextNode(found?'Pick another song':'Pick a song'));body.append(lb);
+    const st=el('p','shst',busy?'Working…':found?(found.length?`Found ${found.length} sounds. Tap one to hear it, then tap a pad below to put it there.`:'I couldn’t find separate sounds in that song.'):'');body.append(st);
+    inp.onchange=async e=>{const f=e.target.files[0];if(!f)return;busy=true;draw2();const say2=t=>{const x=body.querySelector('.shst');if(x)x.textContent=t};
+      try{AC();say2('Opening the song…');const buf=await ac.decodeAudioData(await f.arrayBuffer());const sp=await splitSong(buf,p=>say2(`Splitting the song into parts… ${Math.round(p*100)}%`));say2('Cutting it into sounds…');await yieldUI();found=chopSong(sp);sel=null}
+      catch(err){found=null;busy=false;draw2();say2('That file couldn’t be read. Try an mp3, m4a or wav.');return}busy=false;draw2()};
+    if(found&&found.length){const groups={};found.forEach((it,i)=>{(groups[it.grp]=groups[it.grp]||[]).push(i)});
+      for(const [g,ids] of Object.entries(groups)){body.append(el('h3','sph',g));const row=el('div','sptiles');for(const i of ids){const it=found[i],bt=el('button',sel===i?'on':null,`${it.name} · ${it.b.duration.toFixed(1)} s`);bt.setAttribute('aria-pressed',sel===i);bt.onclick=()=>{sel=i;play1(it.b);row.parentNode.querySelectorAll('.sptiles button').forEach(x=>{x.classList.remove('on');x.setAttribute('aria-pressed',false)});bt.classList.add('on');bt.setAttribute('aria-pressed',true)};row.append(bt)}body.append(row)}
+      body.append(el('h3','sph','Your pads'));const COL=['#ff4f1a','#ffb340','#21c7bd','#1798a8','#b38cff','#7b5cff','#2bb673','#e0567a'],pd=el('div','pads sppads');
+      SAMPS.forEach((x,k)=>{const bt=el('button',null,x?x.name:`Pad ${k+1}`);bt.style.background=x?COL[k%8]:'#8a949c';bt.onclick=()=>{if(sel==null){if(x&&VOX[x.id])play1(VOX[x.id]);st.textContent='Tap a sound above first, then tap a pad to put it there.';return}toPad(k,found[sel]);const nm=found[sel].name;sel=null;draw2();body.querySelector('.shst').textContent=`Put “${nm}” on pad ${k+1}. Pick another sound, or close this to play your pads.`};pd.append(bt)});body.append(pd);
+      const auto=el('button','gsong','Fill my empty pads with the best sounds');auto.onclick=()=>{const order=[];for(const g of ['Kick','Snare','Hi-hat','Bass','Vocal','Chop','Music'])found.forEach((it,i)=>{if(it.name.startsWith(g+' 1')||it.name.startsWith(g+' 2'))order.push(i)});let n=0;SAMPS.forEach((x,k)=>{if(!x&&order.length){toPad(k,found[order.shift()]);n++}});draw2();body.querySelector('.shst').textContent=n?`Filled ${n} pads. Close this and pick Instruments → My sounds to play them.`:'Your pads are all full. Tap a pad to replace it.'};body.append(auto)}};draw2()},()=>{if(src)try{src.stop()}catch(e){}if(back)setTimeout(back,0)})}
 function openInstruments(){if(!TI.inst)TI.inst=KITS[kitName()].rows.bass[0][0]==='@ep'?'ep':'piano';loadInstrument(TI.inst);
   openSheet('Instruments',b=>{
     const tabs=el('div','chips');b.append(tabs);const body=el('div');b.append(body);
@@ -924,10 +1005,10 @@ function openInstruments(){if(!TI.inst)TI.inst=KITS[kitName()].rows.bass[0][0]==
         ['pointerup','pointercancel','pointerleave'].forEach(x=>st.addEventListener(x,up));
         body.append(el('p','sub2',`Chords in ${T&&T.key!=null?keyLabel(T):KEYS[keyNow()]+' minor'}: they always fit your song. Top = chord, bottom = bass. Hold a strip with Autoplay on and it plays a pattern in time.`),st)}
       if(TI.mode==='samp'){
-        body.append(el('p','sub2','Record any sound onto a pad: a word, a clap, a bottle, your dog. Then play your pads, or record a pattern with them.'));
+        body.append(el('p','sub2','Record any sound onto a pad: a word, a clap, a bottle, your dog. Or pull sounds out of a song. Then play your pads, or record a pattern with them.'));{const gs=el('button','gsong','Get sounds from a song');gs.onclick=()=>openSplit(()=>openInstruments());body.append(gs)}
         const sm=el('div','ctl');sm.append(el('span',null,'Tap a pad to'));const smc=el('div','chips');sm.append(smc);chips(smc,[[false,'Play it'],[true,'Record a new sound']],()=>!!TI.sampRec,v=>{TI.sampRec=v;draw1()});body.append(sm);
         const COL=['#ff4f1a','#ffb340','#21c7bd','#1798a8','#b38cff','#7b5cff','#2bb673','#e0567a'],pd=el('div','pads');
-        SAMPS.forEach((x,k)=>{const bt=el('button',null,x?x.name:'Empty: tap to record');bt.dataset.k=k;bt.style.background=x?COL[k]:'#8a949c';if(!x)bt.style.fontSize='13px';pd.append(bt)});
+        SAMPS.forEach((x,k)=>{const bt=el('button',null,x?x.name:'Empty: tap to record');bt.dataset.k=k;bt.style.background=x?COL[k%8]:'#8a949c';if(!x)bt.style.fontSize='13px';pd.append(bt)});
         const tools=el('div','row');const sel=TI.sampSel!=null&&SAMPS[TI.sampSel]?TI.sampSel:null;
         if(sel!=null){const kb=el('button',null,'🎹 Play it on the keyboard'),rn=el('button',null,'Rename'),cl=el('button',null,'Clear pad');
           kb.onclick=()=>{TI.inst=regOne(SAMPS[sel].id,SAMPS[sel].name);TI.mode='keys';draw1();shSay(`“${SAMPS[sel].name}” is now a keyboard instrument. Each key plays it higher or lower.`)};
