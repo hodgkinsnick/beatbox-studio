@@ -215,7 +215,7 @@ button:focus-visible,.btn:focus-within{outline-color:#ffd84a}
   <p class="humnote" id="humNote"></p>
   <div class="lenrow" id="placeRow"><span>Next recording goes:</span><div class="chips" id="placeChips" role="radiogroup" aria-label="Where the next recording goes"></div></div>
   <div class="lenrow" id="phonesRow"><span>Recording my voice with headphones in?</span><div class="chips" id="phonesChips" role="radiogroup" aria-label="Headphones"></div><p class="sub2">Yes gives the clearest, most natural voice. Say No if the beat plays from the phone speaker, so it gets filtered out of your vocal.</p></div>
-  <div class="lenrow" id="singRow"><span>Singer polish on my voice:</span><div class="chips" id="singChips" role="radiogroup" aria-label="Singer polish"></div><p class="sub2">Tunes your notes, smooths and brightens your voice, and (More, Max) stacks it wide in stereo, like a finished record.</p></div>
+  <div class="lenrow" id="singRow"><span>Singer polish on my voice:</span><div class="chips" id="singChips" role="radiogroup" aria-label="Singer polish"></div><p class="sub2">Smooths, warms and clears up your voice, evens out the level and adds a little space. More and Max also gently tune your notes.</p></div>
   <div class="lenrow" id="hearRow"><span>Hear my layers while recording:</span><div class="chips" id="hearChips" role="radiogroup" aria-label="Hear layers while recording"></div></div>
   <div class="lenrow" id="lenRow"><span>First recording:</span><div class="chips" id="barChips"></div></div>
   <div class="lenrow"><span>Mic:</span><div class="chips" id="micChips" role="radiogroup" aria-label="Mic sensitivity"></div></div>
@@ -289,8 +289,8 @@ function graph(c){const k=kit(),G={c,ch:{}},sum=c.createGain(),lp=filt(c,'lowpas
   G.keys=c.createGain();G.keys.gain.value=.5;G.keys.connect(sum);
   G.bass=c.createGain();G.bass.gain.value=.24;chain(G.bass,shaper(c,k.drive),filt(c,'lowpass',3000),sum);
   G.bass2=c.createGain();G.bass2.gain.value=.55;chain(G.bass2,shaper(c,.25),filt(c,'lowpass',2500),sum);
-  G.voice=c.createGain();const vc=c.createDynamicsCompressor();vc.threshold.value=-26;vc.ratio.value=4;vc.attack.value=.004;vc.release.value=.12;const vmk=c.createGain();vmk.gain.value=2.2;
-  const pres=filt(c,'peaking',3200,1);pres.gain.value=4;const vlo=filt(c,'lowshelf',220);vlo.gain.value=-3;chain(G.voice,filt(c,'highpass',95),vlo,pres,vc,vmk,sum);
+  G.voice=c.createGain();const vc=c.createDynamicsCompressor();vc.threshold.value=-26;vc.ratio.value=4;vc.attack.value=.004;vc.release.value=.12;const vmk=c.createGain();vmk.gain.value=1.7;
+  const pres=filt(c,'peaking',3200,1);pres.gain.value=4;const vlo=filt(c,'lowshelf',220);vlo.gain.value=-3;chain(G.voice,filt(c,'highpass',95),vlo,pres,vc,vmk,comp);
   G.strips=new Map();G.delay=c.createDelay(2);G.delay.delayTime.value=Math.min(1.9,sd()*3);const fb=c.createGain();fb.gain.value=.38;chain(G.delay,filt(c,'lowpass',3500),filt(c,'highpass',200),fb,G.delay);fb.connect(sum);
   G.send=c.createGain();G.send.gain.value=.12;const vs=c.createGain();vs.gain.value=1.6;vmk.connect(vs);vs.connect(G.send);const cv=c.createConvolver();cv.buffer=ir(c);chain(G.send,cv,filt(c,'highpass',300),sum);G.keys.connect(G.send);Object.assign(G,{sum,out});return G}
 function nearest(inst,m){let best=null,bd=99;for(const k in inst){const d=Math.abs(k-m);if(d<bd){bd=d;best=+k}}return best}
@@ -356,23 +356,21 @@ const TUNED=new Map(),TUNES=[[0,'Off'],[1,'Natural'],[2,'Tight'],[3,'Robot']];
 const voiceDesc=L=>[L.pol?'polish: '+['','a little','more','max'][L.pol]:'',L.shift?`pitch ${L.shift>0?'up':'down'} ${Math.abs(L.shift)===12?'an octave':Math.abs(L.shift)===6?'half an octave':Math.abs(L.shift)+' semitones'}`:L.pol?'':'normal pitch',L.dbl?'doubled':'',L.tune&&!L.pol?'pitch fix '+TUNES[L.tune][1]:''].filter(Boolean).join(', ');
 function tuneKeyOf(){return T&&T.key!=null?T.key:null}
 /* voice changer: pitch fix, a pitch shift in semitones (keeps your timing), and doubling */
-const SING=[null,{tune:1,pol:1,fx:{rev:.3,echo:.1,tone:.1}},{tune:2,pol:2,fx:{rev:.38,echo:.16,tone:.12}},{tune:2,pol:3,fx:{rev:.45,echo:.22,tone:.15}}];
+const SING=[null,{tune:0,pol:1,fx:{rev:.25,echo:.08}},{tune:1,pol:2,fx:{rev:.32,echo:.12}},{tune:1,pol:3,fx:{rev:.4,echo:.16}}];
 function compS(x,sr,thrDb,ratio,att,rel){let env=0;const a=Math.exp(-1/(sr*att)),r=Math.exp(-1/(sr*rel)),thr=Math.pow(10,thrDb/20);for(let i=0;i<x.length;i++){const v=Math.abs(x[i]);env=v>env?a*env+(1-a)*v:r*env+(1-r)*v;if(env>thr)x[i]*=Math.pow(env/thr,1/ratio-1)}}
 const normP=(x,t)=>{let pk=0;for(let i=0;i<x.length;i++)pk=Math.max(pk,Math.abs(x[i]));if(pk>0)for(let i=0;i<x.length;i++)x[i]*=t/pk};
 /* record-ready vocal polish: warmth and clarity EQ, two-stage compression, a de-esser, a harmonic exciter for
    sparkle and (stronger levels) wide stereo double-tracks, the stacked sound of a finished record */
-function polishV(b,lvl){const sr=b.sampleRate,x=Float32Array.from(b.getChannelData(0)),n=x.length,k=[0,.45,.75,1][lvl]||0;
-  biq(x,sr,'hp',100,0,.707);biq(x,sr,'peak',170,1.5*k,.9);biq(x,sr,'peak',450,-3*k,1.2);biq(x,sr,'peak',3800,3.5*k,.9);biq(x,sr,'shelf',10000,6*k,.7);
-  normP(x,.5);compS(x,sr,-16-10*k,2+5*k,.003,.09);normP(x,.6);compS(x,sr,-8,10,.0008,.05);
-  const sb=Float32Array.from(x);biq(sb,sr,'hp',5500,0,.707);biq(sb,sr,'hp',5500,0,.707);let es=0,ef=0;const ea=Math.exp(-1/(sr*.002)),er=Math.exp(-1/(sr*.06));
-  for(let i=0;i<n;i++){const vs=Math.abs(sb[i]),vf=Math.abs(x[i]);es=vs>es?ea*es+(1-ea)*vs:er*es+(1-er)*vs;ef=vf>ef?ea*ef+(1-ea)*vf:er*ef+(1-er)*vf;const red=es>ef*.35?1-ef*.35/es:0;x[i]-=sb[i]*red*.8}
-  const hb=Float32Array.from(x);biq(hb,sr,'hp',3000,0,.707);biq(hb,sr,'hp',3000,0,.707);for(let i=0;i<n;i++)x[i]+=Math.tanh(hb[i]*5)*.1*k;
-  const Lc=Float32Array.from(x),Rc=Float32Array.from(x);
-  if(lvl>=2){const tap=(d0,dm,hz,ph,i)=>{const d=sr*(d0+dm*Math.sin(2*Math.PI*hz*i/sr+ph)),j=i-d,q=Math.floor(j),f=j-q;return q>=0&&q+1<n?x[q]+(x[q+1]-x[q])*f:0};const g=lvl>=3?.42:.3;
-    for(let i=0;i<n;i++){Lc[i]+=g*tap(.013,.0018,.9,0,i)-g*.35*tap(.021,.002,1.3,1,i);Rc[i]+=g*tap(.019,.0022,1.3,2,i)-g*.35*tap(.011,.0015,.7,3,i)}}
-  let pk=0;for(let i=0;i<n;i++)pk=Math.max(pk,Math.abs(Lc[i]),Math.abs(Rc[i]));const gg=pk>0?.9/pk:1;const fl=Math.round(sr*.01);
-  for(let i=0;i<n;i++){const f=i<fl?i/fl:i>n-fl?(n-i)/fl:1;Lc[i]*=gg*f;Rc[i]*=gg*f}
-  const o=new AudioBuffer({length:n,sampleRate:sr,numberOfChannels:2});o.copyToChannel(Lc,0);o.copyToChannel(Rc,1);return o}
+function polishV(b,lvl){const sr=b.sampleRate,x=Float32Array.from(b.getChannelData(0)),n=x.length,k=[0,.5,.8,1][lvl]||0;
+  biq(x,sr,'hp',90,0,.707);biq(x,sr,'peak',170,1.2*k,.9);biq(x,sr,'peak',420,-2.5*k,1.1);biq(x,sr,'peak',3500,1.5*k,.8);biq(x,sr,'shelf',11000,2.5*k,.7);
+  normP(x,.5);compS(x,sr,-14-8*k,1.8+1.7*k,.012,.18);
+  /* de-esser: turn down only the hiss band, only while it is loud */
+  const sb=Float32Array.from(x);biq(sb,sr,'hp',5500,0,.707);biq(sb,sr,'hp',5500,0,.707);let es=0,ef=0;const ea=Math.exp(-1/(sr*.004)),er=Math.exp(-1/(sr*.08));
+  for(let i=0;i<n;i++){const vs=Math.abs(sb[i]),vf=Math.abs(x[i]);es=vs>es?ea*es+(1-ea)*vs:er*es+(1-er)*vs;ef=vf>ef?ea*ef+(1-ea)*vf:er*ef+(1-er)*vf;const red=es>ef*.4?1-ef*.4/es:0;x[i]-=sb[i]*red*.6}
+  /* same loudness as an unpolished take, so nothing downstream gets pushed into distortion */
+  let sq=0,c=0;for(let i=0;i<n;i+=4){const v=x[i]*x[i];if(v>1e-5){sq+=v;c++}}const rms=c?Math.sqrt(sq/c):0;let g=rms?Math.pow(10,-17/20)/rms:1,pk=0;for(let i=0;i<n;i++)pk=Math.max(pk,Math.abs(x[i]));if(pk*g>.85)g=.85/pk;
+  const fl=Math.round(sr*.01);for(let i=0;i<n;i++)x[i]*=g*(i<fl?i/fl:i>n-fl?(n-i)/fl:1);
+  const o=new AudioBuffer({length:n,sampleRate:sr,numberOfChannels:1});o.copyToChannel(x,0);return o}
 const needProc=L=>L&&(L.tune||L.shift||L.dbl||L.pol),procKey=(id,L)=>`${id}|${L.tune||0}|${tuneKeyOf()}|${L.shift||0}|${L.dbl?1:0}|${L.pol||0}`;
 function voxProc(b,L){let o=L.tune||L.shift?autotune(b,L.tune||0,tuneKeyOf(),L.shift||0):b;if(L.dbl)o=doubleV(o);if(L.pol)o=polishV(o,L.pol);return o}
 function doubleV(b){const x=b.getChannelData(0),sr=b.sampleRate,n=x.length,o=new Float32Array(n);let pk=0,po=0;
@@ -418,11 +416,11 @@ function cleanVox(buf){const sr=buf.sampleRate,x=Float32Array.from(buf.getChanne
   const nf=Math.max(1,Math.floor((n-N)/H)+1),mags=[],en=new Float32Array(nf),re=new Float64Array(N),im=new Float64Array(N),spec=[];
   for(let f=0;f<nf;f++){const o=f*H;for(let i=0;i<N;i++){re[i]=(x[o+i]||0)*win[i];im[i]=0}fftIP(re,im);const m=new Float32Array(nb);let e=0;for(let k=0;k<nb;k++){m[k]=Math.hypot(re[k],im[k]);e+=m[k]*m[k]}mags.push(m);en[f]=e;spec.push([Float64Array.from(re),Float64Array.from(im)])}
   const ord=Array.from(en.keys()).sort((a,b)=>en[a]-en[b]),q=ord.slice(0,Math.max(3,Math.floor(nf*.12))),med=en[ord[Math.floor(nf/2)]]||0,qe=q.reduce((a,i)=>a+en[i],0)/q.length;
-  const noise=new Float32Array(nb);if(qe<med/20)for(const i of q)for(let k=0;k<nb;k++)noise[k]+=mags[i][k]/q.length;
+  const noise=new Float32Array(nb);if(qe<med/30)for(const i of q)for(let k=0;k<nb;k++)noise[k]+=mags[i][k]/q.length;
   const hiK=Math.round(4800/sr*N),G=new Float32Array(nb).fill(1),out=new Float32Array(n+N),ws=new Float32Array(n+N);
   for(let f=0;f<nf;f++){const m=mags[f],[R,I]=spec[f];let hi=0,all=1e-12;for(let k=1;k<nb;k++){const p=m[k]*m[k];all+=p;if(k>=hiK)hi+=p}
     const ess=hi/all>.45&&all>med*.05?Math.max(.35,Math.sqrt(.45/(hi/all))):1;
-    for(let k=0;k<nb;k++){const r=noise[k]/(m[k]+1e-9),g=Math.max(.12,1-1.6*r*r);G[k]=g>G[k]?G[k]+(g-G[k])*.6:G[k]+(g-G[k])*.25}
+    for(let k=0;k<nb;k++){const r=noise[k]/(m[k]+1e-9),g=Math.max(.32,1-1.1*r*r);G[k]=g>G[k]?G[k]+(g-G[k])*.5:G[k]+(g-G[k])*.12}
     for(let k=0;k<nb;k++){const gs=(G[Math.max(0,k-1)]+G[k]+G[Math.min(nb-1,k+1)])/3*(k>=hiK?ess:1);R[k]*=gs;I[k]*=gs;if(k>0&&k<N/2){R[N-k]=R[k];I[N-k]=-I[k]}}
     for(let i=0;i<N;i++)I[i]=-I[i];fftIP(R,I);const o=f*H;for(let i=0;i<N;i++){out[o+i]+=R[i]/N*win[i];ws[o+i]+=win[i]*win[i]}}
   for(let i=0;i<n;i++)x[i]=ws[i]>1e-3?out[i]/ws[i]:0;
@@ -750,7 +748,7 @@ $('addBtn').onclick=()=>{if(!PV)return;pushH();
   const kd=PV.kind||'drums',k=T.layers.filter(L=>L.kind===kd).length+1,id=Date.now()+Math.random();const NL={id,name:PV.name||({hum:kit().hum.replace(/^./,c=>c.toUpperCase())+' ',voice:'Vocal '}[kd]||'Beat ')+k,kind:kd,steps:PV.steps,on:true,vol:1,vox:PV.vox};for(const x of ['poly','inst','kit','role','offs','feel','pads','tune','shift','dbl','fx','pol'])if(PV[x]!=null)NL[x]=PV[x];T.layers.push(NL);if(PV.vox)putVox(PV.vox);mixT();
   lastTake=null;PV=null;saveT();btns();draw();showMet();say(wasAfter?`Added after your song. It’s now ${T.bars} bars long.`:`Added as layer ${T.layers.length}.`,M.place==='after'&&M.mode!=='voice'?'Tap Record to add the next part after it, or switch “Next recording goes” to On top.':T.layers.some(L=>L.kind==='band')?'Tap Record to layer another part on top.':'Tap ✨ Make it a song to add a band, or Record another layer on top.');showLayers()};
 function undo(){if(!hist.length||cap)return;const h=JSON.parse(hist.pop());T=h.T;PV=h.PV;fixT();if(T)T.layers.forEach(liveFx);fixSteps(PV);if(T)M.bpm=T.bpm;else if(PV)M.bpm=PV.bpm;if(T)mixT();saveT();btns();draw();showLayers();showMet();say('Undone.',hist.length?`You can undo ${hist.length} more.`:'')}
-$('undoBtn').onclick=undo;window.__bbsState=()=>({T,PV,undo:hist.length});window.__clean=(d,sr)=>{const b=new AudioBuffer({length:d.length,sampleRate:sr,numberOfChannels:1});b.copyToChannel(Float32Array.from(d),0);const t0=performance.now(),o=cleanVox(b);return {ms:performance.now()-t0,out:Array.from(o.getChannelData(0))}};window.__autotune=(d,sr,mode,key,sh)=>{const b=new AudioBuffer({length:d.length,sampleRate:sr,numberOfChannels:1});b.copyToChannel(Float32Array.from(d),0);const t0=performance.now(),o=autotune(b,mode,key,sh||0);return {ms:performance.now()-t0,out:Array.from(o.getChannelData(0))}};window.__inst=()=>Object.fromEntries(Object.entries(INST).map(([k,v])=>[k,Object.entries(v).map(([m,b])=>m+':'+b.duration.toFixed(2)).join(' ')]));  /* read-only, for testing */$('undo2').onclick=undo;
+$('undoBtn').onclick=undo;window.__bbsState=()=>({T,PV,undo:hist.length});window.__polish=(d,sr,l)=>{const b=new AudioBuffer({length:d.length,sampleRate:sr,numberOfChannels:1});b.copyToChannel(Float32Array.from(d),0);return Array.from(polishV(cleanVox(b),l).getChannelData(0))};window.__clean=(d,sr)=>{const b=new AudioBuffer({length:d.length,sampleRate:sr,numberOfChannels:1});b.copyToChannel(Float32Array.from(d),0);const t0=performance.now(),o=cleanVox(b);return {ms:performance.now()-t0,out:Array.from(o.getChannelData(0))}};window.__autotune=(d,sr,mode,key,sh)=>{const b=new AudioBuffer({length:d.length,sampleRate:sr,numberOfChannels:1});b.copyToChannel(Float32Array.from(d),0);const t0=performance.now(),o=autotune(b,mode,key,sh||0);return {ms:performance.now()-t0,out:Array.from(o.getChannelData(0))}};window.__inst=()=>Object.fromEntries(Object.entries(INST).map(([k,v])=>[k,Object.entries(v).map(([m,b])=>m+':'+b.duration.toFixed(2)).join(' ')]));  /* read-only, for testing */$('undo2').onclick=undo;
 $('newBtn').onclick=e=>{const b=e.currentTarget;if(!b.dataset.arm){b.dataset.arm=1;b.textContent='Tap again to clear';setTimeout(()=>{delete b.dataset.arm;b.textContent='Start over'},3000);return}
   delete b.dataset.arm;b.textContent='Start over';pushH();T=null;PV=null;saveT();stop();btns();draw();showLayers();showMet();say('Fresh start.','Tap Record and beatbox or hum anything.')};
 $('splitBtn').onclick=()=>openSplit();window.__split=async ab=>{AC();const buf=await ac.decodeAudioData(ab);const sp=await splitSong(buf,()=>{});return sp};$('up').onchange=e=>{const f=e.target.files[0];if(f)useFile(f);e.target.value=''};
@@ -829,7 +827,7 @@ function panel(L){const d=document.createElement('div');d.className='lpanel';con
     const VP=[[-12,'−1 oct'],[-6,'−½ oct'],[-3,'−3'],[0,'Normal'],[3,'+3'],[6,'+½ oct'],[12,'+1 oct']],busy=v=>{say('Changing your voice…','');setTimeout(()=>{ensureTuned();const pe=d.previousElementSibling,sm=pe&&pe.querySelector('.meta small');if(sm)sm.textContent=needProc(L)?'Your voice · '+voiceDesc(L):'Your voice · studio vocal sound';say(`${L.name}: ${voiceDesc(L)}.`,'Tap Play to hear it.')},30)};
     const lp=document.createElement('div');lp.className='lfeel';lp.append(el('span',null,'Voice pitch'));const pc=el('div','chips');chips(pc,VP,()=>L.shift||0,v=>{edit(()=>{if(v)L.shift=v;else delete L.shift});busy()});lp.append(pc,el('p','sub2','Lower = deeper voice. Your timing stays the same.'));d.append(lp);
     const ld=document.createElement('div');ld.className='lfeel';ld.append(el('span',null,'Double my voice'));const dc=el('div','chips');chips(dc,[[false,'Off'],[true,'On']],()=>!!L.dbl,v=>{edit(()=>{if(v)L.dbl=true;else delete L.dbl});busy()});ld.append(dc);d.append(ld);
-    const VS=[['Polished (max)',{tune:2,pol:3},SING[3].fx],['Polished',{tune:2,pol:2},SING[2].fx],['Singer',{tune:1,pol:1},SING[1].fx],['Deep',{shift:-6},{}],['Deep + raspy',{shift:-6},{drive:.55,tone:.15,rev:.15}],['Heavy auto-tune',{tune:3,dbl:true},{rev:.25,echo:.2,tone:.2}],['Deep auto-tune',{tune:3,dbl:true,shift:-6},{rev:.25,echo:.2,tone:.2}],['Raspy',{},{drive:.55,tone:.15,rev:.15}],['Megaphone',{},{drive:.9,tone:-.45}],['High',{shift:5},{rev:.2}],['Chipmunk',{shift:12},{rev:.1}],['Plain',{},{}]];
+    const VS=[['Polished (max)',{tune:1,pol:3},SING[3].fx],['Polished',{tune:1,pol:2},SING[2].fx],['Singer',{pol:1},SING[1].fx],['Deep',{shift:-6},{}],['Deep + raspy',{shift:-6},{drive:.55,tone:.15,rev:.15}],['Heavy auto-tune',{tune:3,dbl:true},{rev:.25,echo:.2,tone:.2}],['Deep auto-tune',{tune:3,dbl:true,shift:-6},{rev:.25,echo:.2,tone:.2}],['Raspy',{},{drive:.55,tone:.15,rev:.15}],['Megaphone',{},{drive:.9,tone:-.45}],['High',{shift:5},{rev:.2}],['Chipmunk',{shift:12},{rev:.1}],['Plain',{},{}]];
     const vs=document.createElement('div');vs.className='presets';for(const [nm,v,f] of VS){const b=document.createElement('button');b.textContent=nm;b.onclick=()=>{edit(()=>{delete L.shift;delete L.dbl;delete L.pol;L.tune=v.tune||0;if(v.shift)L.shift=v.shift;if(v.dbl)L.dbl=true;if(v.pol)L.pol=v.pol;L.fx={...f}});liveFx(L);showLayers();say('Changing your voice…','');setTimeout(()=>{ensureTuned();say(`${L.name}: ${nm} voice.`,'Tap Play to hear it. Tap Undo to go back.')},30)};vs.append(b)}
     const vl=document.createElement('label');vl.innerHTML='<span>Voice styles</span>';vl.append(vs);d.append(vl)}
   const PRE=L.vox?[['Natural',{}],['Studio',{rev:.25,tone:.2}],['Big room',{rev:.75}],['Echo',{echo:.45,rev:.2}],['Radio',{tone:-.55,drive:.35}],['Telephone',{tone:-.8,drive:.6}],['Gritty',{drive:.75,tone:.3}]]
