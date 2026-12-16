@@ -2,8 +2,9 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Beatbox Studio</title>
+<meta name="claude:search" content="A phone music studio: beatbox, hum or rap into the mic and it becomes a hip-hop song with drums, 808 bass, chords and vocals. It looks like a dark drum-machine with a lit track screen, big record, play and add pads, layers like a mixer, and pull-up panels for instruments, loops, a sampler and song parts. Similar to a beat maker, groovebox or mobile DAW.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">
 <style>
 /* VOICE: dead simple: three buttons, your mouth does the rest
    IDEA: a one-track recorder whose screen shows your sounds turned into a beat
@@ -101,36 +102,101 @@ button:focus-visible,.btn:focus-within{outline:3px solid #ff4f1a;outline-offset:
 .strip .ch{display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:800;background:var(--bg)}.strip .bs{display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:var(--mute);background:light-dark(#ecebe6,#24242a);border-top:1px solid var(--line)}
 .strip .on{background:#7b2ff7!important;color:#fff!important}.kb.scale .w{font-size:13px;font-weight:700;color:#555}
 @media(prefers-reduced-motion:reduce){#recBtn.on{animation:none}}
+
+/* ---------- look: a red boombox header, a charcoal drum-machine body with a lit screen, mixer-style layers ---------- */
+:root{--bg:light-dark(#f2f0eb,#0e0e10);--panel:light-dark(#ffffff,#18181b);--ink:light-dark(#141416,#efede8);--mute:light-dark(#5d5c62,#a4a3aa);--line:light-dark(#dcd9d2,#2c2c31);--red:#e3342b;--hw:#1b1b1f;--hw2:#26262b}
+body{font-family:Archivo,system-ui,sans-serif;background:var(--bg)}
+.top{background:var(--red);color:#fff;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:clamp(20px,4vw,36px) max(5vw,16px) clamp(48px,7vw,64px);overflow:hidden;position:relative}
+.topin{max-width:520px}
+.top h1{font-size:clamp(34px,8.5vw,54px);font-weight:900;font-stretch:118%;letter-spacing:-.02em;line-height:1;margin:0 0 8px;color:#fff}
+.top .sub{color:#ffe3df;margin:4px 0 0;font-size:16px;max-width:34ch}
+.top .songname{display:inline-block;margin:0;padding:3px 10px;border-radius:999px;background:#0002;color:#fff;font-size:14px;font-weight:700}
+.top .songname:empty{display:none}
+.spk{flex:none;width:clamp(96px,22vw,170px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 50% 50%,#2a1a1a 0 18%,#5c1712 19% 23%,#1d1516 24% 100%);box-shadow:0 0 0 clamp(8px,1.6vw,12px) #b6241d,0 0 0 calc(clamp(8px,1.6vw,12px) + 4px) #ff6b5e;position:relative}
+.spk i{position:absolute;inset:14%;border-radius:50%;background:radial-gradient(#0000 0 55%,#ffffff10 56% 57%,#0000 58%),radial-gradient(circle at 38% 32%,#ffffff26,#0000 40%)}
+.band{max-width:780px;margin:-40px auto 0;padding:0 max(3vw,12px) 32px;position:relative}
+.dev{--bg:var(--hw2);--panel:var(--hw);--ink:#f2f0ea;--mute:#a7a6ad;--line:#3a3a41;color:var(--ink);background:linear-gradient(#232327,#18181b);border:0;border-radius:28px;padding:14px 14px 16px;box-shadow:0 1px 0 #ffffff14 inset,0 24px 50px -20px #000a}
+.lcd{background:#0b0d10;border-radius:18px;padding:10px 8px 8px;box-shadow:inset 0 0 0 1px #000,inset 0 2px 10px #000c}
+.lcd .fig{border-radius:12px}
+.secbar{padding:0 8px 0 54px}
+.st{color:var(--ink);font-size:19px;margin-top:12px}
+.st small{color:var(--mute)}
+#undo2{background:#f2f0ea;color:#141416;border:0}
+.seg{justify-content:center;margin:4px 0 0}.seg>span{display:none}
+.seg .chips{background:#0d0d10;border-radius:999px;padding:4px;gap:4px;flex-wrap:nowrap;width:100%}
+.seg .chips button{flex:1;border:0;min-height:42px;color:var(--mute);font-weight:800}
+.seg .chips button[aria-checked=true]{background:#f2f0ea;color:#141416}
+.main{gap:12px;margin-top:12px}
+.main button{min-height:96px;border-radius:20px;font-size:17px;letter-spacing:.01em;box-shadow:inset 0 2px 0 #ffffff30,inset 0 -6px 0 #0004,0 6px 14px -6px #000c}
+#recBtn{background:var(--red)}#recBtn.on{animation:recblink 1s steps(2) infinite}@keyframes recblink{50%{background:#8f1a15}}
+#playBtn{background:#f2f0ea;color:#141416}#addBtn{background:#f2f0ea;color:#141416}
+#addBtn:not(:disabled){background:#ffd84a}
+.main button .ico{width:20px;height:20px}#recBtn .ico{box-shadow:0 0 0 3px #ffffff50}
+.met{justify-content:space-between;margin-top:12px;flex-wrap:nowrap}.tempo{flex:none}.tempo button{min-width:40px}#tapBtn,#clkBtn{flex:1 1 0;min-width:0;padding:0 8px}
+@media(max-width:440px){.met .dots{display:none}.tempo .u{display:none}}
+.tempo{background:#0d0d10;border:0;border-radius:14px}
+.tempo output{color:#ffd84a;font-variant-numeric:tabular-nums}
+.dots i{background:#3a3a41}.dots i.on{background:#ffd84a}.dots i.on:first-child{background:var(--red)}
+#tapBtn,#clkBtn{background:var(--hw2);border-color:var(--line)}
+#clkBtn[aria-pressed=true]{background:#f2f0ea;color:#141416}
+.tools{gap:8px;margin-top:12px}
+.tools button{min-height:62px;background:var(--hw2);border:0;border-radius:16px;font-size:13px;font-weight:700;gap:4px;color:var(--ink)}
+.tools svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.create{background:#f2f0ea;color:#141416;box-shadow:inset 0 -5px 0 #0002;font-size:18px;min-height:60px;margin-top:12px}
+.create::before{content:'';width:12px;height:12px;border-radius:50%;background:var(--red);box-shadow:0 0 0 4px #e3342b33}
+.selbar{background:#f2f0ea;color:#141416}.selbt button{background:#14141614}
+.mix{margin-top:22px}
+.layers-h{font-size:22px;font-weight:900;font-stretch:112%;letter-spacing:-.01em;text-transform:none;color:var(--ink);margin:0 4px 8px}
+.layer{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:12px;box-shadow:0 1px 2px #0000000d}
+.layer .sw{width:6px}
+.layer b{font-size:16px;font-weight:800}
+.layer input[type=range]{accent-color:var(--red)}
+.layer.open{border-radius:18px 18px 0 0}
+.lpanel{background:var(--panel);border-radius:0 0 18px 18px}
+.extra{gap:8px;margin-top:14px}
+.extra button,.extra .btn{background:var(--panel);font-weight:700}
+#mp3Btn:not(:disabled){background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.setup{margin-top:22px;background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:16px 16px 18px}
+.setup h2{margin:0 0 4px;font-size:22px;font-weight:900;font-stretch:112%;letter-spacing:-.01em}
+.setup .genre,.setup .lenrow{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:14px 0 0;color:var(--mute);font-size:14px;font-weight:600}
+.setup .humnote{margin:6px 0 0}
+.setup .lenrow:last-child{display:flex;align-items:center}
+.chips button{border-color:var(--line);font-weight:700}
+.chips button[aria-checked=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.trainbtn{border-color:var(--red);color:var(--red)}
+.note{max-width:70ch;line-height:1.6;margin:20px 4px 0}
+.sheet-in{border-radius:26px 26px 0 0}
+.sh-h b{font-stretch:112%;font-weight:900;font-size:22px}
+button:focus-visible,.btn:focus-within{outline-color:#ffd84a}
+@media(prefers-reduced-motion:reduce){#recBtn.on,.lpads button.wait,.hud.rec b:before{animation:none}}
 </style></head><body>
+<header class="top"><div class="topin">
+  <h1>Beatbox Studio</h1>
+  <p class="songname" id="songName"></p>
+  <p class="sub">Beatbox, hum or rap into your phone. Your sounds become a hip-hop song.</p>
+</div><div class="spk" aria-hidden="true"><i></i></div></header>
 <div class="band">
-<h1>Beatbox Studio</h1>
-<p class="songname" id="songName"></p><p class="sub">Beatbox, hum or rap into your phone. Your sounds become a hip-hop song.</p>
 <div class="dev">
   <div class="hud" id="recHud" hidden aria-live="assertive"><b></b><span></span><i><u></u></i></div>
-  <div class="secbar" id="secBar" hidden></div>
-  <div class="fig"><canvas id="cv" aria-label="Your track"></canvas></div>
+  <div class="lcd"><div class="secbar" id="secBar" hidden></div>
+  <div class="fig"><canvas id="cv" aria-label="Your track"></canvas></div></div>
   <div class="selbar" id="selBar" hidden><span id="selTx"></span><div class="selbt"><button data-d="-4" aria-label="One beat earlier">◀◀</button><button data-d="-1" aria-label="A little earlier">◀</button><button data-d="1" aria-label="A little later">▶</button><button data-d="4" aria-label="One beat later">▶▶</button><button id="selDel">Delete</button><button id="selOk">Done</button></div></div>
   <div class="strow"><p class="st" id="st" aria-live="polite">Loading sounds…</p><button id="undo2" hidden>↶ Undo</button></div>
-  <div class="genre"><span>Sound:</span><div class="chips" id="genreChips" role="radiogroup" aria-label="Sound"></div></div>
-  <p class="humnote" id="humNote"></p>
-  <div class="met" id="met">
-    <div class="tempo"><button id="bpmDn" aria-label="Slower">−</button><output id="bpmV" aria-live="polite">90</output><span class="u">BPM</span><button id="bpmUp" aria-label="Faster">+</button></div>
-    <div class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-    <button id="tapBtn">Tap</button><button id="clkBtn" aria-pressed="true">Click on</button>
-  </div>
-  <div class="lenrow"><span>Record:</span><div class="chips" id="modeChips" role="radiogroup" aria-label="What to record"></div></div>
-  <div class="lenrow"><span>Mic:</span><div class="chips" id="micChips" role="radiogroup" aria-label="Mic sensitivity"></div></div>
-  <div class="lenrow"><button class="trainbtn" id="trainBtn">🎯 Train my sounds</button><span id="trainNote"></span></div>
-  <div class="lenrow" id="hearRow"><span>Hear my layers while recording:</span><div class="chips" id="hearChips" role="radiogroup" aria-label="Hear layers while recording"></div></div>
-  <div class="lenrow" id="placeRow"><span>Next recording goes:</span><div class="chips" id="placeChips" role="radiogroup" aria-label="Where the next recording goes"></div></div>
-  <div class="lenrow" id="lenRow"><span>First recording:</span><div class="chips" id="barChips"></div></div>
+  <div class="lenrow seg"><span>Record:</span><div class="chips" id="modeChips" role="radiogroup" aria-label="What to record"></div></div>
   <div class="main">
     <button id="recBtn"><span class="ico dot"></span><span>Record</span></button>
     <button id="playBtn"><span class="ico tri"></span><span>Play</span></button>
     <button id="addBtn" disabled><span class="ico plus"></span><span>Add</span></button>
   </div>
-  <div class="tools"><button id="instBtn">🎹 Instruments</button><button id="loopBtn">🔁 Loops</button><button id="songsBtn">📁 My songs</button><button id="setBtn">⚙️ Song</button></div>
-  <button class="create" id="bandBtn" hidden>✨ Make it a song</button>
+  <div class="met" id="met">
+    <div class="tempo"><button id="bpmDn" aria-label="Slower">−</button><output id="bpmV" aria-live="polite">90</output><span class="u">BPM</span><button id="bpmUp" aria-label="Faster">+</button></div>
+    <div class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <button id="tapBtn">Tap</button><button id="clkBtn" aria-pressed="true">Click on</button>
+  </div>
+  <div class="tools"><button id="instBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M7 5v8M12 5v8M17 5v8"/></svg><span>Instruments</span></button><button id="loopBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a6 6 0 0 1 6-6h8l-3-3M20 12a6 6 0 0 1-6 6H6l3 3"/></svg><span>Loops</span></button><button id="songsBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span>My songs</span></button><button id="setBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>Song</span></button></div>
+  <button class="create" id="bandBtn" hidden>Make it a song</button>
+</div>
+<section class="mix">
   <div id="layers" aria-label="Layers"></div>
   <div class="msg" id="msg" hidden></div>
   <div class="extra">
@@ -139,7 +205,17 @@ button:focus-visible,.btn:focus-within{outline:3px solid #ff4f1a;outline-offset:
     <button id="mp3Btn" disabled>Save song (MP3)</button>
     <label class="btn"><input type="file" id="up" accept="audio/*,video/*">Use a recording</label>
   </div>
-</div>
+</section>
+<section class="setup" aria-label="Recording settings">
+  <h2>Recording setup</h2>
+  <div class="genre"><span>Sound:</span><div class="chips" id="genreChips" role="radiogroup" aria-label="Sound"></div></div>
+  <p class="humnote" id="humNote"></p>
+  <div class="lenrow" id="placeRow"><span>Next recording goes:</span><div class="chips" id="placeChips" role="radiogroup" aria-label="Where the next recording goes"></div></div>
+  <div class="lenrow" id="hearRow"><span>Hear my layers while recording:</span><div class="chips" id="hearChips" role="radiogroup" aria-label="Hear layers while recording"></div></div>
+  <div class="lenrow" id="lenRow"><span>First recording:</span><div class="chips" id="barChips"></div></div>
+  <div class="lenrow"><span>Mic:</span><div class="chips" id="micChips" role="radiogroup" aria-label="Mic sensitivity"></div></div>
+  <div class="lenrow"><button class="trainbtn" id="trainBtn">Train my sounds</button><span id="trainNote"></span></div>
+</section>
 <p class="note"><b>How it works:</b> 1) Beatbox “b” (kick), “k” or “pf” (snare), “ts” (hi-hat), “tss” (open hat), “pssshh” (crash), “tk” (click) or a ringing “doom” (tom), or hum a tune. You get back exactly what you did, same length and timing, played on real instruments. Tap Add. 2) Tap ✨ Make it a song: a drummer, bass player and keys player join in, following your beat. Tap again for a different band. 3) Switch Record to “My voice” to rap or sing over it. 4) Save song makes a full MP3 with an intro and outro. Extras: 🎯 Train my sounds (teach it your own kick, snare and hi-hat), 🎹 Instruments (keyboard, smart keyboard, drum pads, 🎤 My sounds sampler, empty tracks), 🔁 Loops (live pads or a list), 📁 My songs, ⚙️ Song (key, tempo, swing, length, mastering, ⏱ delay test). Tap the coloured parts above the track to name, copy, move, loop or remove whole parts of your song. On any layer: Sound (instrument, kit, effects, timing feel, vocal pitch fix), Notes (step sequencer or piano roll), ✂ Trim (keep or cut part of it), Solo, Mute. Sounds: Roland TR-808 samples by Michael Fischer, and FluidR3 GM instruments (MIT license). Everything stays on your phone.</p>
 </div>
 <div class="sheet" id="sheet" hidden><div class="sheet-in" role="dialog" aria-modal="true" aria-labelledby="shT"><div class="sh-h"><b id="shT"></b><button id="shPlay">▶ Play</button><button id="shX">Done</button></div><div id="shB"></div></div></div>
@@ -343,7 +419,7 @@ function stop(){if(!playing)return;playing=false;clearInterval(timer);const o=G;
 function tick(){if(!playing)return;const now=ac.currentTime;while(qd.length>1&&qd[1][1]<=now)qd.shift();const c=qd.length&&qd[0][1]<=now?qd[0][0]:-1;if(c!==cur){cur=c;draw();if(c>=0&&cv.style.width){const f=cv.parentElement,x=54+c*(cv.clientWidth-62)/N();if(x<f.scrollLeft+30||x>f.scrollLeft+f.clientWidth-30)f.scrollLeft=x-60}if(ED.id)drawEd();beatDot(c<0?-1:Math.floor(c/4)%4)}requestAnimationFrame(tick)}
 function btns(){$('recBtn').innerHTML=cap?'<span class="ico sq"></span><span>Stop</span>':'<span class="ico dot"></span><span>Record</span>';$('recBtn').classList.toggle('on',!!cap);
   $('playBtn').innerHTML=playing&&!cap?'<span class="ico sq"></span><span>Stop</span>':'<span class="ico tri"></span><span>Play</span>';$('playBtn').disabled=!!cap||!meta();
-  $('addBtn').disabled=!PV||!!cap;$('undoBtn').disabled=!hist.length||!!cap;$('undo2').hidden=!hist.length||!!cap;$('mp3Btn').disabled=!T||!!cap;$('bandBtn').hidden=!T;$('bandBtn').disabled=!!cap;$('bandBtn').textContent=T&&T.layers.some(L=>L.kind==='band')?'✨ Try a different band':'✨ Make it a song';if(typeof SEL!=='undefined'&&SEL)showSel()}
+  $('addBtn').disabled=!PV||!!cap;$('undoBtn').disabled=!hist.length||!!cap;$('undo2').hidden=!hist.length||!!cap;$('mp3Btn').disabled=!T||!!cap;$('bandBtn').hidden=!T;$('bandBtn').disabled=!!cap;$('bandBtn').textContent=T&&T.layers.some(L=>L.kind==='band')?'Try a different band':'Make it a song';if(typeof SEL!=='undefined'&&SEL)showSel()}
 
 /* ---------- screen ---------- */
 const cv=$('cv');
