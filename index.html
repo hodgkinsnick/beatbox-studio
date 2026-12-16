@@ -25,6 +25,7 @@ button:focus-visible,.btn:focus-within{outline:3px solid #ff4f1a;outline-offset:
 .dev{background:var(--panel);border:1px solid var(--line);border-radius:24px;padding:14px;box-shadow:0 18px 40px -24px #0007}
 .fig{position:relative;height:clamp(230px,44vw,300px);background:var(--scr);border-radius:16px;overflow-x:auto;overflow-y:hidden}
 .strow{display:flex;align-items:flex-start;gap:10px}
+.hud{position:fixed;top:12px;left:50%;transform:translateX(-50%);width:max-content;max-width:92vw;white-space:nowrap;z-index:60;pointer-events:none;background:#111e;color:#fff;border-radius:20px;padding:10px 26px 12px;text-align:center;min-width:200px;box-shadow:0 8px 30px #0006}.hud b{display:block;font-size:64px;line-height:1.05;font-weight:900}.hud span{display:block;font-weight:700;font-size:15px;opacity:.9}.hud i{display:none;height:7px;background:#fff4;border-radius:4px;margin-top:8px;overflow:hidden}.hud u{display:block;height:100%;width:0;background:#fff}.hud.rec{background:#d3112b}.hud.rec b{font-size:26px;padding-top:2px}.hud.rec b:before{content:'';display:inline-block;width:14px;height:14px;border-radius:50%;background:#fff;margin-right:8px;vertical-align:2px;animation:blink 1s infinite}.hud.rec i{display:block}@keyframes blink{50%{opacity:.25}}
 .selbar{margin-top:10px;padding:10px;border-radius:14px;background:var(--ink);color:var(--bg)}.selbar>span{display:block;font-weight:700;font-size:15px;margin:0 2px 8px}.selbt{display:flex;flex-wrap:wrap;gap:6px}.selbt button{flex:1 1 20%;min-height:46px;border:0;border-radius:10px;background:#ffffff22;color:inherit;font-weight:800;font-size:16px}.selbt #selDel,.selbt #selOk{flex-basis:40%}.selbt #selDel{background:#e0323a}.selbt #selOk{background:#ffffff44}.strow .st{flex:1}#undo2{flex:none;margin-top:12px;min-height:48px;padding:0 18px;border:0;border-radius:999px;background:var(--ink);color:var(--bg);font-weight:800;font-size:16px}
 .fig canvas{position:absolute;inset:0;width:100%;height:100%;cursor:pointer;touch-action:pan-y}
 .st{margin:14px 4px 0;font-size:18px;font-weight:600;min-height:54px;text-wrap:balance}
@@ -99,6 +100,7 @@ button:focus-visible,.btn:focus-within{outline:3px solid #ff4f1a;outline-offset:
 <h1>Beatbox Studio</h1>
 <p class="songname" id="songName"></p><p class="sub">Beatbox, hum or rap into your phone. Your sounds become a hip-hop song.</p>
 <div class="dev">
+  <div class="hud" id="recHud" hidden aria-live="assertive"><b></b><span></span><i><u></u></i></div>
   <div class="fig"><canvas id="cv" aria-label="Your track"></canvas></div>
   <div class="selbar" id="selBar" hidden><span id="selTx"></span><div class="selbt"><button data-d="-4" aria-label="One beat earlier">◀◀</button><button data-d="-1" aria-label="A little earlier">◀</button><button data-d="1" aria-label="A little later">▶</button><button data-d="4" aria-label="One beat later">▶▶</button><button id="selDel">Delete</button><button id="selOk">Done</button></div></div>
   <div class="strow"><p class="st" id="st" aria-live="polite">Loading sounds…</p><button id="undo2" hidden>↶ Undo</button></div>
@@ -472,6 +474,16 @@ function makeBand(){if(!T||cap)return;pushH();const n=T.bars*16,gn=kitName(),v=T
   mixT();saveT();btns();draw();showLayers();
   say(`Your band is playing: ${prog.slice(0,n/cl).map(chordName).join(' → ')} in ${keyLabel(T)}.`,'Tap the button again for a different band, or Undo to remove it. Your own sounds are untouched.');stop();play()}
 
+/* ---------- a big, clear countdown and a red "Recording" banner ---------- */
+const HUD={raf:0};
+function hudOff(){cancelAnimationFrame(HUD.raf);HUD.raf=0;$('recHud').hidden=true}
+function hudStart(cIn,beat,t0,dur,bar,tip){hudOff();const h=$('recHud'),B=h.querySelector('b'),S=h.querySelector('span'),U=h.querySelector('u');let last='',buzz=false;h.hidden=false;
+  const f=()=>{const now=ac.currentTime-(ac.outputLatency||0);let cls,big,small;
+    if(cIn!=null&&now<t0){const k=Math.max(0,Math.floor((now-cIn)/beat));cls='hud';big=String(Math.max(1,4-k));small='Get ready… start on the next beat';U.style.width='0'}
+    else{if(!buzz){buzz=true;try{navigator.vibrate&&navigator.vibrate(80)}catch(e){}}const el=Math.max(0,now-t0);cls='hud rec';big='Recording';
+      const nb=dur&&bar?Math.round(dur/bar):0;small=el<.8?'Go! Play now':(tip||'')+(nb?`Bar ${Math.min(nb,Math.floor(el/bar)+1)} of ${nb}`:bar?`Bar ${Math.floor(el/bar)+1} · tap Stop when done`:`${Math.floor(el)} s · tap Stop when done`);
+      U.style.width=(dur?Math.min(100,el/dur*100):bar?(el%bar)/bar*100:Math.min(100,el/30*100))+'%'}
+    const key=cls+big+small;if(key!==last){last=key;h.className=cls;B.textContent=big;S.textContent=small}HUD.raf=requestAnimationFrame(f)};f()}
 /* ---------- record ---------- */
 async function record(){if(cap){cap.finish();return}if(!SMP.kick)return;AC();msg('');let st;const vmode=M.mode==='voice',after=!!T&&!vmode&&M.place==='after';
   if(after&&T.bars>=MAXB){msg('Your song is full (32 bars). Switch “Next recording goes” to “On top”, or trim a part first.');return}
@@ -482,7 +494,7 @@ async function record(){if(cap){cap.finish();return}if(!SMP.kick)return;AC();msg
   const chunks=[];let t0=null;pr.onaudioprocess=e=>{if(t0===null)t0=e.playbackTime-4096/sr;chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)))};
   const tr0=st.getAudioTracks()[0],lat=(ac.outputLatency||0)+(ac.baseLatency||0)+((tr0.getSettings&&tr0.getSettings().latency)||.01);
   const timers=[];let loopT=0,auto=0;
-  const finish=()=>{clearTimeout(auto);timers.forEach(clearTimeout);pr.disconnect();src.disconnect();st.getTracks().forEach(t=>t.stop());cap=null;quiet=false;stop();btns();
+  const finish=()=>{hudOff();clearTimeout(auto);timers.forEach(clearTimeout);pr.disconnect();src.disconnect();st.getTracks().forEach(t=>t.stop());cap=null;quiet=false;stop();btns();
     const len=chunks.reduce((a,c)=>a+c.length,0);if(!len||t0===null){say('Nothing was recorded.','Tap Record and try again.');return}
     const buf=new AudioBuffer({length:len,sampleRate:sr,numberOfChannels:1}),all=new Float32Array(len);let o=0;for(const c of chunks){all.set(c,o);o+=c.length}buf.copyToChannel(all,0);
     if(vmode){const sr2=buf.sampleRate,a=Math.max(0,Math.round((loopT+lat-t0)*sr2)),L2=Math.round(N()*sd()*sr2),vb=new AudioBuffer({length:L2,sampleRate:sr2,numberOfChannels:1}),d=vb.getChannelData(0);
@@ -494,9 +506,9 @@ async function record(){if(cap){cap.finish();return}if(!SMP.kick)return;AC();msg
     const tr=translate(buf);if(!tr){say('I didn’t hear anything I could use.','Try again a little louder, closer to the mic, or set Mic to Loose.');return}
     show(tr,mk(tr))};
   cap={finish,after};btns();
-  if(!T&&!M.on){say('Recording… beatbox or hum.','Tap Stop when you’re done (up to 30 seconds).');auto=setTimeout(()=>cap&&cap.finish(),30000);return}
+  if(!T&&!M.on){say('Recording… beatbox or hum.','Tap Stop when you’re done (up to 30 seconds).');hudStart(null,0,ac.currentTime,null,0);auto=setTimeout(()=>cap&&cap.finish(),30000);return}
   /* a track exists: count in one bar, then record exactly one loop while it plays */
-  const bar=sd()*16,beat=sd()*4,cIn=ac.currentTime+.25;loopT=cIn+bar;const auto1=(!T&&M.auto)||after,nb=after?Math.min(8,MAXB-T.bars):auto1?8:N()/16,endT=loopT+nb*bar+.2;for(let b=0;b<4;b++)click(cIn+b*beat,b===0);quiet=vmode?false:after?true:!M.hear;play(loopT);
+  const bar=sd()*16,beat=sd()*4,cIn=ac.currentTime+.25;loopT=cIn+bar;const auto1=(!T&&M.auto)||after,nb=after?Math.min(8,MAXB-T.bars):auto1?8:N()/16,endT=loopT+nb*bar+.2;for(let b=0;b<4;b++)click(cIn+b*beat,b===0);quiet=vmode?false:after?true:!M.hear;play(loopT);hudStart(cIn,beat,loopT,auto1?null:nb*bar,bar);
   for(let b=0;b<4;b++)timers.push(setTimeout(()=>{say(String(4-b),'Get ready…');beatDot(b)},(cIn+b*beat-ac.currentTime)*1000));timers.push(setTimeout(()=>beatDot(-1),(loopT-ac.currentTime)*1000-30));
   for(let b=0;b<nb;b++)timers.push(setTimeout(()=>say(auto1?`Recording… bar ${b+1}`:`Recording… bar ${b+1} of ${nb}`,after?'This part goes after your song. Tap Stop when you’re done.':auto1?'Tap Stop when you’re done.':vmode?'Rap or sing over your beat. Headphones work best.':T&&M.hear?'Beatbox or hum along with your track.':M.on?'Beatbox or hum to the click.':'Beatbox or hum now.'),(loopT+b*bar-ac.currentTime)*1000));
   auto=setTimeout(()=>cap&&cap.finish(),(endT-ac.currentTime)*1000)}
@@ -636,7 +648,7 @@ const newId=()=>Date.now()+Math.random();
 
 /* ---------- touch instruments ---------- */
 const PADS=[['kick','Kick','#ff4f1a'],['snare','Snare','#ffb340'],['hat','Hi-hat','#21c7bd'],['ohat','Open hat','#1798a8'],['rim','Click','#b38cff'],['tom','Tom','#7b5cff'],['crash','Crash','#2bb673'],['repeat','Repeat','#555']];
-const TI={mode:'keys',inst:null,oct:0,kit:'',rec:null,repeat:false};
+const TI={mode:'keys',inst:null,oct:0,kit:'',rec:null,repeat:false,snap:1};
 function diatonic(){const maj=!!(T?T.maj:false);return maj?[3,4,5,6,7,1,2]:[1,2,3,4,5,6,7]}
 function openInstruments(){if(!TI.inst)TI.inst=KITS[kitName()].rows.bass[0][0]==='@ep'?'ep':'piano';loadInstrument(TI.inst);
   openSheet('Instruments',b=>{
@@ -653,7 +665,7 @@ function openInstruments(){if(!TI.inst)TI.inst=KITS[kitName()].rows.bass[0][0]==
         dn.onclick=()=>{if(TI.oct>-2){TI.oct--;L.oct=TI.oct;so()}};up.onclick=()=>{if(TI.oct<2){TI.oct++;L.oct=TI.oct;so()}};o.append(dn,ov,up);body.append(c,o)}
       else{const c=el('div','ctl');c.append(el('span',null,'Kit'));const sel=el('select');sel.innerHTML='<option value="">Match the Sound</option>'+GENRES.map(g=>`<option value="${g}">${KITS[g].name} kit</option>`).join('');sel.value=TI.kit;sel.onchange=()=>{TI.kit=sel.value;L.kit=sel.value||undefined};c.append(sel);body.append(c)}
       /* every touch goes through here, so recording sees exactly what you heard */
-      const hit=(ev)=>{const R=TI.rec;if(R&&R.live){const n=R.n,pos=(ac.currentTime-(ac.outputLatency||0)-R.t0)/sd();ev.s=pos;if(pos>-0.5&&pos<n)R.ev.push(ev)}return ev};
+      const hit=(ev)=>{const R=TI.rec;if(R&&R.live){const n=R.n;let pos=(ac.currentTime-(ac.outputLatency||0)-R.t0)/sd();if(ev.k!=null){const w=(((ev.k-pos)%n)+n+n/2)%n-n/2;pos=Math.round(pos+w);ev.fixed=1}ev.s=pos;if(pos>-0.5&&pos<n)R.ev.push(ev)}return ev};
       if(TI.mode==='keys'){const sl=el('div','ctl');sl.append(el('span',null,'Keys'));const slc=el('div','chips');sl.append(slc);chips(slc,[[false,'All notes'],[true,'Only notes in my key']],()=>!!TI.scale,v=>{TI.scale=v;draw1()});body.append(sl)}
       if(TI.mode==='keys'&&TI.scale){const kb=el('div','kb scale');const k0=keyNow()+(T&&T.maj?3:0),sc=(T&&T.maj?[0,2,4,5,7,9,11]:MINOR);let m0=48+((k0-48)%12+12)%12;if(m0>53)m0-=12;
         for(let o=0;o<2;o++)for(const iv of sc){const m=m0+12*o+iv,k=el('div','w',nn(m+12*TI.oct).replace(/\d/,''));k.dataset.m=m;if(iv===0)k.style.background='#ffe9df';kb.append(k)}{const m=m0+24,k=el('div','w',nn(m).replace(/\d/,''));k.dataset.m=m;k.style.background='#ffe9df';kb.append(k)}
@@ -671,14 +683,14 @@ function openInstruments(){if(!TI.inst)TI.inst=KITS[kitName()].rows.bass[0][0]==
         const ap=el('div','ctl');ap.append(el('span',null,'Autoplay'));const apc=el('div','chips');ap.append(apc);chips(apc,[[0,'Off'],[1,'Pulse'],[2,'Rhythm'],[3,'Arp up'],[4,'Arp bounce']],()=>TI.auto||0,v=>TI.auto=v);body.append(ap);
         const st=el('div','strips smart');for(const d of diatonic()){const bt=el('div','strip');bt.dataset.d=d;bt.innerHTML=`<div class="ch" data-z="c">${chordName(d)}</div><div class="bs" data-z="b">bass</div>`;st.append(bt)}
         const held=new Map(),RH=[0,3,6,8,11,14];
-        const sound=(m,len,vel)=>{const stop=liveNote(L,m,vel);const ev=hit({m,d:len});if(len!=null)setTimeout(stop,Math.max(60,len*sd()*1000-20));return {stop,ev}};
+        const sound=(m,len,vel,k)=>{const stop=liveNote(L,m,vel);const ev=hit({m,d:len,k});if(len!=null)setTimeout(stop,Math.max(60,len*sd()*1000-20));return {stop,ev}};
         st.addEventListener('pointerdown',e=>{const zz=e.target.closest('[data-z]'),bt=e.target.closest('[data-d]');if(!zz||!bt)return;e.preventDefault();AC();const d=+bt.dataset.d,z=zz.dataset.z;zz.classList.add('on');
           const notes=z==='c'?voicing(d).map(n=>n+12):[bassOf(d)+12],mode=TI.auto||0;
           if(!mode){const hs=notes.map(m=>sound(m,null,z==='c'?.6:.85));held.set(e.pointerId,{zz,hs,t:ac.currentTime});return}
-          let k=0;const tick=()=>{const step=k%16;if(z==='b'){if(step%8===0)sound(notes[0],mode===2?3:7,.85)}
-            else if(mode===1){if(step%4===0)notes.forEach(m=>sound(m,3,.55))}
-            else if(mode===2){if(RH.includes(step))notes.forEach(m=>sound(m,1,.6))}
-            else if(step%2===0){const seq=mode===3?notes:notes.concat(notes.slice(1,-1).reverse());sound(seq[(k/2)%seq.length],2,.6)}k++};
+          let k=0;const tick=()=>{const step=k%16,gk=playing?k:null;if(z==='b'){if(step%8===0)sound(notes[0],mode===2?3:7,.85,gk)}
+            else if(mode===1){if(step%4===0)notes.forEach(m=>sound(m,3,.55,gk))}
+            else if(mode===2){if(RH.includes(step))notes.forEach(m=>sound(m,1,.6,gk))}
+            else if(step%2===0){const seq=mode===3?notes:notes.concat(notes.slice(1,-1).reverse());sound(seq[(k/2)%seq.length],2,.6,gk)}k++};
           /* lock the pattern to the song's beat: wait for the next 1/16 step and start counting from where the bar is */
           const h={zz};held.set(e.pointerId,h);let wait=0;if(playing){const now=ac.currentTime-(ac.outputLatency||0),g=sd(),back=Math.floor((nextT-now)/g),tb=nextT-back*g;k=((nextI-back)%N()+N())%N();wait=Math.max(0,(tb-now)*1000)}
           h.to=setTimeout(()=>{if(!held.has(e.pointerId))return;tick();h.iv=setInterval(tick,sd()*1000)},wait)});
@@ -692,21 +704,32 @@ function openInstruments(){if(!TI.inst)TI.inst=KITS[kitName()].rows.bass[0][0]==
         const up=e=>{const h=rolls.get(e.pointerId);if(!h)return;clearInterval(h.iv);h.bt.classList.remove('on');rolls.delete(e.pointerId)};['pointerup','pointercancel','pointerleave'].forEach(x=>pd.addEventListener(x,up));
         body.append(el('p','sub2','Tap the pads. Turn Repeat on and hold a pad for a steady roll.'),pd)}
       /* record what you play, one loop, over your song */
-      const rr=el('div','recrow'),rb=el('button','rec','● Record'),keep=el('button','keep','+ Add it');keep.hidden=!PV||!PV.fromTI;rr.append(rb,keep);body.append(rr,el('p','shst','Play to practise. Tap Record to record one loop over your song.'));
+      const rr=el('div','recrow'),rb=el('button','rec','● Record'),keep=el('button','keep','+ Add it');keep.hidden=!PV||!PV.fromTI;rr.append(rb,keep);const sn=el('div','ctl');sn.append(el('span',null,'Line up to'));const snc=el('div','chips');sn.append(snc);chips(snc,[[1,'1/16 notes'],[2,'1/8 notes'],[4,'Beats']],()=>TI.snap||1,v=>{TI.snap=v;if(TI.last&&PV&&PV.fromTI&&!TI.rec){buildTI(TI.last);draw();if(!playing)play()}});
+      body.append(sn,rr,el('p','shst','Play to practise. Tap Record to record one loop over your song.'));
       keep.onclick=()=>{$('addBtn').onclick();keep.hidden=true;shSay('Added as a new layer. Record another part, or tap Done.')};
       rb.onclick=()=>{if(TI.rec){finishTI();return}startTI(L,rb,keep)};
     };draw1()},()=>{if(TI.rec)finishTI(true)})}
 function startTI(L,rb,keep){AC();stop();if(PV&&PV.fromTI)PV=null;const bar=sd()*16,beat=sd()*4,cIn=ac.currentTime+.2,t0=cIn+bar,n=N();
   TI.rec={t0,n,ev:[],live:true,L:{...L},mode:TI.mode,rb,keep};rb.classList.add('on');rb.textContent='■ Stop';for(let b=0;b<4;b++)click(cIn+b*beat,b===0);quiet=false;play(t0);
-  shSay('Get ready… 4 clicks, then play.');TI.timers=[setTimeout(()=>shSay(`Recording… ${n/16} bar${n>16?'s':''}. Play now!`),(t0-ac.currentTime)*1000),setTimeout(()=>finishTI(),(t0+n*sd()-ac.currentTime)*1000+80)]}
-function finishTI(silent){const R=TI.rec;if(!R)return;TI.rec=null;(TI.timers||[]).forEach(clearTimeout);stop();R.rb.classList.remove('on');R.rb.textContent='● Record';if(silent)return;
-  const n=R.n,m=meta()||{bpm:M.bpm,bars:n/16},pv={bpm:T?T.bpm:M.bpm,bars:T?T.bars:n/16,key:T?T.key:null,maj:T?T.maj:false,steps:blank(),fromTI:1};let cnt=0;
-  if(R.mode==='pads'){pv.kind='drums';pv.name='Drum pads';if(R.L.kit)pv.kit=R.L.kit;for(const e of R.ev){const i=((Math.round(e.s)%n)+n)%n;pv.steps[e.r][i]=.9;cnt++}}
-  else{pv.kind='keys';pv.poly=new Array(MAXS).fill(0);pv.inst=R.L.inst;if(R.L.oct)pv.oct=R.L.oct;pv.name=INSTS[R.L.inst][0];
-    for(const e of R.ev){const i=((Math.round(e.s)%n)+n)%n,len=Math.max(1,Math.min(n,Math.round(e.d||1)));(pv.poly[i]=pv.poly[i]||[]);if(!pv.poly[i].some(x=>x[0]===e.m)){pv.poly[i].push([e.m,len,.85]);cnt++}}}
+  shSay('Get ready… 4 clicks, then play.');hudStart(cIn,beat,t0,n*sd(),bar);TI.timers=[setTimeout(()=>shSay(`Recording… ${n/16} bar${n>16?'s':''}. Play now!`),(t0-ac.currentTime)*1000),setTimeout(()=>finishTI(),(t0+n*sd()-ac.currentTime)*1000+80)]}
+function finishTI(silent){const R=TI.rec;if(!R)return;hudOff();TI.rec=null;(TI.timers||[]).forEach(clearTimeout);stop();R.rb.classList.remove('on');R.rb.textContent='● Record';if(silent)return;
+  TI.last=R;buildTI(R);if(!PV||!PV.fromTI)return;R.keep.hidden=false;btns();draw();play()}
+/* turn what you played into notes. Phones add a delay between your finger and the sound, so first learn how early or late
+   you were on average (a circular mean against the 1/16 grid), take that away, then snap each note to the grid you chose */
+function tiShift(evs){const fr=evs.filter(e=>!e.fixed);if(fr.length<2)return 0;
+  const circ=per=>{let c=0,s=0;for(const e of fr){const a=2*Math.PI*e.s/per;c+=Math.cos(a);s+=Math.sin(a)}return [Math.hypot(c,s)/fr.length,Math.atan2(s,c)/(2*Math.PI)*per]};
+  /* most playing sits on beats and half-beats: measuring against that grid catches delays up to about a quarter of a second */
+  let [R,m]=circ(2);if(m<-.6)m+=2;if(R>.6)return m;
+  [R,m]=circ(1);if(R<=.3)return 0;return m<-.3?m+1:m}  /* phones are nearly always late, rarely early */
+function buildTI(R){const n=R.n,q=TI.snap||1,sh=tiShift(R.ev),pv={bpm:T?T.bpm:M.bpm,bars:T?T.bars:n/16,key:T?T.key:null,maj:T?T.maj:false,steps:blank(),fromTI:1};let cnt=0;
+  const at=e=>{const x=e.fixed?e.s:e.s-sh;return (((e.fixed?Math.round(x):Math.round(x/q)*q)%n)+n)%n};
+  if(R.mode==='pads'){pv.kind='drums';pv.name='Drum pads';if(R.L.kit)pv.kit=R.L.kit;for(const e of R.ev){const i=at(e);if(!pv.steps[e.r][i])cnt++;pv.steps[e.r][i]=.9}}
+  else{pv.kind='keys';pv.poly=new Array(MAXS).fill(0);pv.inst=R.L.inst;pv.name=INSTS[R.L.inst][0];
+    for(const e of R.ev){const i=at(e),len=Math.max(1,Math.min(n,e.fixed?Math.round(e.d||1):Math.max(q,Math.round((e.d||1)/q)*q)));(pv.poly[i]=pv.poly[i]||[]);if(!pv.poly[i].some(x=>x[0]===e.m)){pv.poly[i].push([e.m,len,.85]);cnt++}}
+    if(R.L.oct)pv.poly=pv.poly.map(ns=>ns?ns.map(([m,l,v])=>[m+12*R.L.oct,l,v]):0)}
   if(!cnt){shSay('Nothing was played. Tap Record and play after the 4 clicks.');return}
-  PV=pv;if(pv.oct){PV.poly=PV.poly.map(ns=>ns?ns.map(([m,l,v])=>[m+12*pv.oct,l,v]):0);delete PV.oct}
-  R.keep.hidden=false;shSay(`Got ${cnt} ${R.mode==='pads'?'hit':'note'}${cnt>1?'s':''}, snapped to the beat. Listen, then tap “+ Add it”, or Record again.`);btns();draw();play()}
+  PV=pv;const ms=Math.round(sh*sd()*1000);
+  shSay(`Got ${cnt} ${R.mode==='pads'?'hit':'note'}${cnt>1?'s':''}, lined up to the beat${Math.abs(ms)>=15?` (you played about ${Math.abs(ms)} ms ${ms>0?'late':'early'} on average, so I fixed that)`:''}. Listen, then tap “+ Add it”, or Record again.`)}
 
 /* ---------- note editor: a step sequencer for drums, a piano roll for notes ---------- */
 const ED={id:null,lo:48,len:2};
